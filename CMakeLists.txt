@@ -7,6 +7,11 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-add_executable(sensorqc src/main.cpp)
+add_library(sensorqc_core STATIC
+    src/types.cpp)
+target_include_directories(sensorqc_core PUBLIC src)
+target_compile_options(sensorqc_core PUBLIC -Wall -Wextra -Wpedantic)
 
-target_compile_options(sensorqc PRIVATE -Wall -Wextra -Wpedantic)
+
+add_executable(sensorqc src/main.cpp)
+target_link_libraries(sensorqc PRIVATE sensorqc_core)
