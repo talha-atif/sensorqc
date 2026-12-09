@@ -16,7 +16,9 @@ endif()
 
 add_library(sensorqc_core
     src/Record.cpp
+    src/Issue.cpp
 )
+
 target_include_directories(sensorqc_core PUBLIC src)
 target_link_libraries(sensorqc_core PRIVATE sensorqc_warnings)
 

@@ -2,6 +2,8 @@ add_executable(sensorqc_tests
     test_main.cpp
     test_harness.cpp
     test_record.cpp
+    test_issue.cpp
 )
+
 target_link_libraries(sensorqc_tests PRIVATE sensorqc_core sensorqc_warnings)
 add_test(NAME unit_tests COMMAND sensorqc_tests)
