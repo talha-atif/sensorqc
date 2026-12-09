@@ -20,6 +20,7 @@ add_library(sensorqc_core
     src/Stream.cpp
     src/Config.cpp
     src/CsvLineSplitter.cpp
+    src/CsvParser.cpp
 )
 
 target_include_directories(sensorqc_core PUBLIC src)
