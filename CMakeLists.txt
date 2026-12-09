@@ -19,6 +19,7 @@ add_library(sensorqc_core
     src/Issue.cpp
     src/Stream.cpp
     src/Config.cpp
+    src/CsvLineSplitter.cpp
 )
 
 target_include_directories(sensorqc_core PUBLIC src)
