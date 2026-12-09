@@ -14,9 +14,15 @@ else()
     target_compile_options(sensorqc_warnings INTERFACE -Wall -Wextra -Wpedantic -Wshadow -Wconversion)
 endif()
 
+add_library(sensorqc_core
+    src/Record.cpp
+)
+target_include_directories(sensorqc_core PUBLIC src)
+target_link_libraries(sensorqc_core PRIVATE sensorqc_warnings)
+
+# Executable
 add_executable(sensorqc app/main.cpp)
-target_link_libraries(sensorqc PRIVATE sensorqc_warnings)
-# Single source of truth for the version: the project() line above
+target_link_libraries(sensorqc PRIVATE sensorqc_core sensorqc_warnings)
 target_compile_definitions(sensorqc PRIVATE SENSORQC_VERSION="${PROJECT_VERSION}")
 
 enable_testing()
