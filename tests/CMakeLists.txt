@@ -7,6 +7,7 @@ add_executable(sensorqc_tests
     test_config.cpp
     test_csv_line_splitter.cpp
     test_csv_parser.cpp
+    test_sequence_gap_checker.cpp
 )
 
 target_link_libraries(sensorqc_tests PRIVATE sensorqc_core sensorqc_warnings)

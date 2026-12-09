@@ -21,6 +21,8 @@ add_library(sensorqc_core
     src/Config.cpp
     src/CsvLineSplitter.cpp
     src/CsvParser.cpp
+    src/checks/SortedView.cpp
+    src/checks/SequenceGapCheck.cpp
 )
 
 target_include_directories(sensorqc_core PUBLIC src)
