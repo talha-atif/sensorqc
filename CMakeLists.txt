@@ -23,6 +23,7 @@ add_library(sensorqc_core
     src/CsvParser.cpp
     src/checks/SortedView.cpp
     src/checks/SequenceGapCheck.cpp
+    src/checks/DuplicateCheck.cpp
 )
 
 target_include_directories(sensorqc_core PUBLIC src)
