@@ -18,3 +18,6 @@ add_executable(sensorqc app/main.cpp)
 target_link_libraries(sensorqc PRIVATE sensorqc_warnings)
 # Single source of truth for the version: the project() line above
 target_compile_definitions(sensorqc PRIVATE SENSORQC_VERSION="${PROJECT_VERSION}")
+
+enable_testing()
+add_subdirectory(tests)
