@@ -66,3 +66,12 @@ inline void reportFailure(const char* what, const char* file, int line) {
         if (!th_caught)                                                                        \
             ::testharness::reportFailure(#expr " throws " #ExceptionType, __FILE__, __LINE__); \
     } while (false)
+
+#define CHECK_NOTHROW(expr)                                                            \
+    do {                                                                               \
+        try {                                                                          \
+            (void)(expr);                                                              \
+        } catch (...) {                                                                \
+            ::testharness::reportFailure(#expr " does not throw", __FILE__, __LINE__); \
+        }                                                                              \
+    } while (false)

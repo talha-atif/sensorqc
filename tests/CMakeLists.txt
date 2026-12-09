@@ -4,6 +4,7 @@ add_executable(sensorqc_tests
     test_record.cpp
     test_issue.cpp
     test_stream.cpp
+    test_config.cpp
 )
 
 target_link_libraries(sensorqc_tests PRIVATE sensorqc_core sensorqc_warnings)

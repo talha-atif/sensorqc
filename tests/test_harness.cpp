@@ -14,3 +14,7 @@ TEST_CASE("Harness: CHECK_THROWS passes when the expected exception is thrown") 
 TEST_CASE("Harness: CHECK_THROWS also catches derived exception types") {
     CHECK_THROWS([] { throw std::invalid_argument("derived"); }(), std::logic_error);
 }
+
+TEST_CASE("Harness: CHECK_NOTHROW passes when nothing is thrown") {
+    CHECK_NOTHROW([] { return 42; }());
+}
