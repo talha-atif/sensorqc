@@ -4,14 +4,17 @@ project(sensorqc VERSION 0.1.0 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
-
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-add_library(sensorqc_core STATIC
-    src/types.cpp)
-target_include_directories(sensorqc_core PUBLIC src)
-target_compile_options(sensorqc_core PUBLIC -Wall -Wextra -Wpedantic)
+# Warning flags as an INTERFACE target so the library, app and tests all share them
+add_library(sensorqc_warnings INTERFACE)
+if(MSVC)
+    target_compile_options(sensorqc_warnings INTERFACE /W4)
+else()
+    target_compile_options(sensorqc_warnings INTERFACE -Wall -Wextra -Wpedantic -Wshadow -Wconversion)
+endif()
 
-
-add_executable(sensorqc src/main.cpp)
-target_link_libraries(sensorqc PRIVATE sensorqc_core)
+add_executable(sensorqc app/main.cpp)
+target_link_libraries(sensorqc PRIVATE sensorqc_warnings)
+# Single source of truth for the version: the project() line above
+target_compile_definitions(sensorqc PRIVATE SENSORQC_VERSION="${PROJECT_VERSION}")
