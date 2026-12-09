@@ -9,6 +9,7 @@ add_executable(sensorqc_tests
     test_csv_parser.cpp
     test_sequence_gap_checker.cpp
     test_duplicate_check.cpp
+    test_out_of_order_check.cpp
 )
 
 target_link_libraries(sensorqc_tests PRIVATE sensorqc_core sensorqc_warnings)
