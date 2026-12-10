@@ -1,5 +1,6 @@
 #include "config/CliParser.hpp"
 
+#include <cctype>
 #include <cstddef>
 #include <string>
 #include <utility>
@@ -14,6 +15,13 @@ namespace {
 const std::string& requireValue(const std::vector<std::string>& args, std::size_t& i) {
     if (i + 1 >= args.size()) {
         throw ConfigError("option " + args[i] + " needs a value");
+    }
+    // "--export -v" would otherwise write a file named "-v"; negative numbers stay allowed
+    const std::string& value = args[i + 1];
+    if (value.size() > 1 && value[0] == '-' &&
+        !std::isdigit(static_cast<unsigned char>(value[1]))) {
+        throw ConfigError("option " + args[i] + " needs a value, but got the option '" + value +
+                          "'");
     }
     return args[++i];
 }

@@ -77,3 +77,10 @@ TEST_CASE("CliParser: --no-color turns styled output off") {
     CHECK(parse({"a.csv"}).config.color);
     CHECK(!parse({"--no-color", "a.csv"}).config.color);
 }
+
+TEST_CASE("CliParser: an option value that looks like an option is rejected") {
+    CHECK_THROWS(parse({"--export", "-v", "a.csv"}), ConfigError);
+    CHECK_THROWS(parse({"--config", "--verbose", "a.csv"}), ConfigError);
+    CHECK_THROWS(parse({"--gap-factor", "-1", "a.csv"}), ConfigError);  // a number: range error
+    CHECK(parse({"--export", "out.csv", "a.csv"}).config.exportPath == std::string("out.csv"));
+}
