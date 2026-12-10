@@ -1,4 +1,5 @@
 add_executable(sensorqc_tests
+    test_app.cpp
     test_main.cpp
     test_harness.cpp
     test_record.cpp

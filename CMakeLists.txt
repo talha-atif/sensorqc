@@ -6,7 +6,6 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-# Warning flags as an INTERFACE target so the library, app and tests all share them
 add_library(sensorqc_warnings INTERFACE)
 if(MSVC)
     target_compile_options(sensorqc_warnings INTERFACE /W4)
@@ -15,6 +14,7 @@ else()
 endif()
 
 add_library(sensorqc_core
+    src/App.cpp
     src/Record.cpp
     src/Issue.cpp
     src/Stream.cpp
@@ -35,11 +35,10 @@ add_library(sensorqc_core
 
 target_include_directories(sensorqc_core PUBLIC src)
 target_link_libraries(sensorqc_core PRIVATE sensorqc_warnings)
+target_compile_definitions(sensorqc_core PRIVATE SENSORQC_VERSION="${PROJECT_VERSION}")
 
-# Executable
 add_executable(sensorqc app/main.cpp)
 target_link_libraries(sensorqc PRIVATE sensorqc_core sensorqc_warnings)
-target_compile_definitions(sensorqc PRIVATE SENSORQC_VERSION="${PROJECT_VERSION}")
 
 enable_testing()
 add_subdirectory(tests)
