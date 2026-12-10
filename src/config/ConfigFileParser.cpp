@@ -5,9 +5,9 @@
 #include <fstream>
 #include <istream>
 
-#include "input/CsvLineSplitter.hpp"  // trimWhitespace
 #include "common/Errors.hpp"
 #include "common/NumberParsing.hpp"
+#include "input/CsvLineSplitter.hpp"  // trimWhitespace
 
 namespace sensorqc {
 

@@ -1,8 +1,8 @@
 #include <stdexcept>
 
-#include "config/Config.hpp"
-#include "common/Errors.hpp"
 #include "TestHarness.hpp"
+#include "common/Errors.hpp"
+#include "config/Config.hpp"
 
 using sensorqc::Config;
 using sensorqc::ConfigError;

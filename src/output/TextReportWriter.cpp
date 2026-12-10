@@ -12,7 +12,7 @@ namespace sensorqc {
 
 namespace {
 
-constexpr std::size_t kWidth = 78;   // total line width of rules and the banner
+constexpr std::size_t kWidth = 78;  // total line width of rules and the banner
 
 /// The meaning of a line, which decides its colour and symbol.
 enum class Tone { Plain, Good, Info, Warn, Bad, Muted, Heading };
@@ -23,8 +23,7 @@ class Style {
 public:
     explicit Style(bool styled) noexcept : styled_(styled) {}
 
-    [[nodiscard]] std::string paint(std::string_view text, Tone tone) const
-    {
+    [[nodiscard]] std::string paint(std::string_view text, Tone tone) const {
         const std::string_view code = colourCode(tone);
         if (!styled_ || code.empty()) {
             return std::string(text);
@@ -33,29 +32,27 @@ public:
     }
 
     /// Status symbol in front of a line, coloured. Same width for every tone.
-    [[nodiscard]] std::string mark(Tone tone) const
-    {
+    [[nodiscard]] std::string mark(Tone tone) const {
         if (styled_) {
             switch (tone) {
-                case Tone::Good:  return paint("✔", tone);
-                case Tone::Bad:   return paint("✘", tone);
-                case Tone::Warn:  return paint("▲", tone);
-                case Tone::Info:  return paint("•", tone);
-                default:          return paint("–", Tone::Muted);
+                case Tone::Good: return paint("✔", tone);
+                case Tone::Bad: return paint("✘", tone);
+                case Tone::Warn: return paint("▲", tone);
+                case Tone::Info: return paint("•", tone);
+                default: return paint("–", Tone::Muted);
             }
         }
         switch (tone) {
-            case Tone::Good:  return "[+]";
-            case Tone::Bad:   return "[x]";
-            case Tone::Warn:  return "[~]";
-            case Tone::Info:  return "[i]";
-            default:          return "[-]";
+            case Tone::Good: return "[+]";
+            case Tone::Bad: return "[x]";
+            case Tone::Warn: return "[~]";
+            case Tone::Info: return "[i]";
+            default: return "[-]";
         }
     }
     [[nodiscard]] std::size_t markWidth() const noexcept { return styled_ ? 1 : 3; }
 
-    [[nodiscard]] std::string rule(std::size_t width, std::string_view fancy, char plain) const
-    {
+    [[nodiscard]] std::string rule(std::size_t width, std::string_view fancy, char plain) const {
         std::string line;
         for (std::size_t i = 0; i < width; ++i) {
             line += styled_ ? std::string(fancy) : std::string(1, plain);
@@ -68,16 +65,15 @@ public:
     [[nodiscard]] bool styled() const noexcept { return styled_; }
 
 private:
-    [[nodiscard]] static std::string_view colourCode(Tone tone) noexcept
-    {
+    [[nodiscard]] static std::string_view colourCode(Tone tone) noexcept {
         switch (tone) {
-            case Tone::Good:    return "\033[32m";     // green
-            case Tone::Info:    return "\033[36m";     // cyan
-            case Tone::Warn:    return "\033[33m";     // yellow
-            case Tone::Bad:     return "\033[1;31m";   // bold red
-            case Tone::Muted:   return "\033[2m";      // dim
-            case Tone::Heading: return "\033[1m";      // bold
-            case Tone::Plain:   return "";
+            case Tone::Good: return "\033[32m";    // green
+            case Tone::Info: return "\033[36m";    // cyan
+            case Tone::Warn: return "\033[33m";    // yellow
+            case Tone::Bad: return "\033[1;31m";   // bold red
+            case Tone::Muted: return "\033[2m";    // dim
+            case Tone::Heading: return "\033[1m";  // bold
+            case Tone::Plain: return "";
         }
         return "";
     }
@@ -87,8 +83,7 @@ private:
 
 // ------------------------------------------------------------------ helpers
 
-std::string plural(std::uint64_t count, std::string_view word)
-{
+std::string plural(std::uint64_t count, std::string_view word) {
     std::string text = std::to_string(count) + " " + std::string(word);
     if (count != 1) {
         text += 's';
@@ -96,37 +91,32 @@ std::string plural(std::uint64_t count, std::string_view word)
     return text;
 }
 
-std::string padRight(std::string text, std::size_t width)
-{
+std::string padRight(std::string text, std::size_t width) {
     if (text.size() < width) {
         text.append(width - text.size(), ' ');
     }
     return text;
 }
 
-std::string padLeft(const std::string& text, std::size_t width)
-{
+std::string padLeft(const std::string& text, std::size_t width) {
     return text.size() < width ? std::string(width - text.size(), ' ') + text : text;
 }
 
 /// Shortest natural form: 15 -> "15", 12.5 -> "12.5"
-std::string formatNumber(double value)
-{
+std::string formatNumber(double value) {
     std::ostringstream text;
     text << value;
     return text.str();
 }
 
-std::string describeLocation(const SourceLocation& location)
-{
+std::string describeLocation(const SourceLocation& location) {
     if (location.file.empty()) {
         return {};
     }
     return location.file + ":" + std::to_string(location.line);
 }
 
-std::string describeSequences(const Issue& issue)
-{
+std::string describeSequences(const Issue& issue) {
     if (issue.sequenceFrom == issue.sequenceTo) {
         return "seq " + std::to_string(issue.sequenceFrom);
     }
@@ -134,23 +124,21 @@ std::string describeSequences(const Issue& issue)
 }
 
 /// How serious a finding is, for its colour and symbol.
-Tone toneOf(IssueType type) noexcept
-{
+Tone toneOf(IssueType type) noexcept {
     switch (type) {
         case IssueType::MissingSequence:
         case IssueType::DuplicateConflict:
         case IssueType::TimestampRegression:
-        case IssueType::MalformedRow:        return Tone::Bad;    // data is lost or wrong
+        case IssueType::MalformedRow: return Tone::Bad;  // data is lost or wrong
         case IssueType::InferredMissing:
         case IssueType::DuplicateExact:
-        case IssueType::OutOfOrder:          return Tone::Warn;   // suspicious or estimated
-        case IssueType::TimingGap:           return Tone::Info;   // explained by another finding
+        case IssueType::OutOfOrder: return Tone::Warn;  // suspicious or estimated
+        case IssueType::TimingGap: return Tone::Info;   // explained by another finding
     }
     return Tone::Plain;
 }
 
-std::string streamStatus(const StreamReport& stream)
-{
+std::string streamStatus(const StreamReport& stream) {
     return stream.issues.empty() ? "OK" : plural(stream.issues.size(), "issue");
 }
 
@@ -159,12 +147,9 @@ std::string streamStatus(const StreamReport& stream)
 class ReportPrinter {
 public:
     ReportPrinter(const TextReportOptions& options, std::ostream& out)
-        : options_(options), style_(options.styled), out_(out)
-    {
-    }
+        : options_(options), style_(options.styled), out_(out) {}
 
-    void print(const QualityReport& report)
-    {
+    void print(const QualityReport& report) {
         printBanner(report);
         printSummary(report);
         for (const StreamReport& stream : report.streams) {
@@ -175,14 +160,12 @@ public:
     }
 
 private:
-    void printBanner(const QualityReport& report)
-    {
+    void printBanner(const QualityReport& report) {
         const std::string left = "SENSOR DATA QUALITY REPORT";
         const std::string& right = options_.title;
         const std::size_t inner = kWidth - 2;
-        const std::size_t gap = inner > left.size() + right.size() + 2
-                                    ? inner - left.size() - right.size() - 2
-                                    : 1;
+        const std::size_t gap =
+            inner > left.size() + right.size() + 2 ? inner - left.size() - right.size() - 2 : 1;
 
         const std::string side = style_.styled() ? "│" : "|";
         out_ << (style_.styled() ? "╭" : "+") << style_.rule(inner, "─", '-')
@@ -204,8 +187,7 @@ private:
              << plural(report.fileIssues.size(), "malformed row") << "\n\n";
     }
 
-    void printSummary(const QualityReport& report)
-    {
+    void printSummary(const QualityReport& report) {
         if (report.streams.empty()) {
             return;
         }
@@ -232,28 +214,28 @@ private:
                                            stream.countOf(IssueType::DuplicateConflict);
 
             out_ << "  " << padRight(stream.streamId, idWidth)
-                 << padLeft(std::to_string(stream.recordCount), 9)
-                 << padLeft(interval, 10)
+                 << padLeft(std::to_string(stream.recordCount), 9) << padLeft(interval, 10)
                  << padLeft(std::to_string(stream.sumOf(IssueType::MissingSequence)), 9)
-                 << padLeft(inferredText, 10)
-                 << padLeft(std::to_string(duplicates), 12)
+                 << padLeft(inferredText, 10) << padLeft(std::to_string(duplicates), 12)
                  << padLeft(std::to_string(stream.countOf(IssueType::OutOfOrder)), 6) << "  "
                  << style_.mark(stream.issues.empty() ? Tone::Good : Tone::Bad) << ' '
-                 << style_.paint(streamStatus(stream), stream.issues.empty() ? Tone::Good : Tone::Bad)
+                 << style_.paint(streamStatus(stream),
+                                 stream.issues.empty() ? Tone::Good : Tone::Bad)
                  << '\n';
         }
-        out_ << "  " << style_.paint("Missing  = confirmed by sequence numbers   Late = out of order", Tone::Muted)
+        out_ << "  "
+             << style_.paint("Missing  = confirmed by sequence numbers   Late = out of order",
+                             Tone::Muted)
              << "\n  " << style_.paint("Inferred = estimated from timestamps only", Tone::Muted)
              << "\n\n";
     }
 
-    void printStream(const StreamReport& stream)
-    {
+    void printStream(const StreamReport& stream) {
         // Header rule with the stream name on the left and its status on the right
         const Tone statusTone = stream.issues.empty() ? Tone::Good : Tone::Bad;
         const std::string status = streamStatus(stream);
-        const std::size_t used = 3 + stream.streamId.size() + 1 + 1 + style_.markWidth() + 1 +
-                                 status.size();
+        const std::size_t used =
+            3 + stream.streamId.size() + 1 + 1 + style_.markWidth() + 1 + status.size();
         const std::size_t fill = kWidth > used ? kWidth - used : 2;
         out_ << style_.paint(style_.rule(2, "━", '='), Tone::Muted) << ' '
              << style_.paint(stream.streamId, Tone::Heading) << ' '
@@ -307,10 +289,9 @@ private:
         const std::size_t exact = stream.countOf(IssueType::DuplicateExact);
         const std::size_t conflicting = stream.countOf(IssueType::DuplicateConflict);
         line(conflicting > 0 ? Tone::Bad : (exact > 0 ? Tone::Warn : Tone::Good), "Duplicates",
-             exact + conflicting == 0
-                 ? "none"
-                 : std::to_string(exact) + " exact, " + std::to_string(conflicting) +
-                       " conflicting");
+             exact + conflicting == 0 ? "none"
+                                      : std::to_string(exact) + " exact, " +
+                                            std::to_string(conflicting) + " conflicting");
         const std::size_t late = stream.countOf(IssueType::OutOfOrder);
         line(late == 0 ? Tone::Good : Tone::Warn, "Out-of-order records",
              late == 0 ? "none" : std::to_string(late));
@@ -332,8 +313,7 @@ private:
         out_ << '\n';
     }
 
-    void printMalformedRows(const QualityReport& report)
-    {
+    void printMalformedRows(const QualityReport& report) {
         if (report.fileIssues.empty()) {
             return;
         }
@@ -347,14 +327,13 @@ private:
         out_ << '\n';
     }
 
-    void printResult(const QualityReport& report)
-    {
+    void printResult(const QualityReport& report) {
         out_ << style_.paint(style_.rule(kWidth, "═", '='), Tone::Muted) << '\n';
 
         if (!report.hasIssues()) {
             out_ << style_.mark(Tone::Good) << ' '
-                 << style_.paint("RESULT: no irregularities found", Tone::Good)
-                 << style_.dot() << report.totalRecords() << " records in "
+                 << style_.paint("RESULT: no irregularities found", Tone::Good) << style_.dot()
+                 << report.totalRecords() << " records in "
                  << plural(report.streams.size(), "stream") << '\n';
             return;
         }
@@ -372,8 +351,8 @@ private:
                       plural(report.streams.size(), "stream");
         }
         if (!report.fileIssues.empty()) {
-            result += (issues > 0 ? " and " : "") +
-                      plural(report.fileIssues.size(), "malformed row");
+            result +=
+                (issues > 0 ? " and " : "") + plural(report.fileIssues.size(), "malformed row");
         }
         out_ << style_.mark(Tone::Bad) << ' ' << style_.paint(result, Tone::Bad) << '\n';
         if (issues > 0 && !options_.verbose) {
@@ -383,13 +362,11 @@ private:
         }
     }
 
-    void group(std::string_view title)
-    {
+    void group(std::string_view title) {
         out_ << "  " << style_.paint(title, Tone::Heading) << '\n';
     }
 
-    void line(Tone tone, std::string_view name, const std::string& value)
-    {
+    void line(Tone tone, std::string_view name, const std::string& value) {
         out_ << "    " << style_.mark(tone) << "  " << padRight(std::string(name), 27)
              << style_.paint(value, tone == Tone::Good ? Tone::Plain : tone) << '\n';
     }
@@ -399,13 +376,12 @@ private:
     std::ostream& out_;
 };
 
-} // namespace
+}  // namespace
 
 TextReportWriter::TextReportWriter(TextReportOptions options) : options_(std::move(options)) {}
 
-void TextReportWriter::write(const QualityReport& report, std::ostream& out) const
-{
+void TextReportWriter::write(const QualityReport& report, std::ostream& out) const {
     ReportPrinter(options_, out).print(report);
 }
 
-} // namespace sensorqc
+}  // namespace sensorqc

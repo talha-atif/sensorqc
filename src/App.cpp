@@ -5,13 +5,13 @@
 #include <ostream>
 #include <utility>
 
-#include "config/CliParser.hpp"
-#include "config/Config.hpp"
-#include "input/CsvParser.hpp"
-#include "common/Errors.hpp"
 #include "analysis/QualityChecker.hpp"
 #include "analysis/QualityReport.hpp"
+#include "common/Errors.hpp"
+#include "config/CliParser.hpp"
+#include "config/Config.hpp"
 #include "domain/Stream.hpp"
+#include "input/CsvParser.hpp"
 #include "output/CsvIssueWriter.hpp"
 #include "output/TextReportWriter.hpp"
 
@@ -53,8 +53,8 @@ std::string_view App::version() noexcept {
     return SENSORQC_VERSION;
 }
 
-ExitCode App::run(const std::vector<std::string>& args, std::ostream& out,
-                  std::ostream& err, bool styledOutput) const {
+ExitCode App::run(const std::vector<std::string>& args, std::ostream& out, std::ostream& err,
+                  bool styledOutput) const {
     try {
         const CommandLine cli = CliParser{}.parse(args);
         if (cli.helpRequested) {

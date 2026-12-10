@@ -2,8 +2,8 @@
 #include <string>
 #include <vector>
 
-#include "domain/Stream.hpp"
 #include "TestHarness.hpp"
+#include "domain/Stream.hpp"
 
 using sensorqc::Record;
 using sensorqc::Stream;

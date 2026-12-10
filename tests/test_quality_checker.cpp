@@ -7,8 +7,8 @@
 #include <string_view>
 #include <vector>
 
-#include "analysis/QualityChecker.hpp"
 #include "TestHarness.hpp"
+#include "analysis/QualityChecker.hpp"
 
 using sensorqc::Config;
 using sensorqc::Issue;

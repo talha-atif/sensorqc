@@ -8,9 +8,9 @@
 #include <vector>
 
 #include "config/Config.hpp"
-#include "input/CsvLineSplitter.hpp"
 #include "domain/Issue.hpp"
 #include "domain/Record.hpp"
+#include "input/CsvLineSplitter.hpp"
 
 namespace sensorqc {
 

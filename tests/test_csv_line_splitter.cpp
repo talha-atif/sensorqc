@@ -1,8 +1,8 @@
 #include <string_view>
 #include <vector>
 
-#include "input/CsvLineSplitter.hpp"
 #include "TestHarness.hpp"
+#include "input/CsvLineSplitter.hpp"
 
 using sensorqc::CsvLineSplitter;
 using Fields = std::vector<std::string_view>;

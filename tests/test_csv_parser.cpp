@@ -2,9 +2,9 @@
 #include <string>
 #include <vector>
 
-#include "input/CsvParser.hpp"
-#include "common/Errors.hpp"
 #include "TestHarness.hpp"
+#include "common/Errors.hpp"
+#include "input/CsvParser.hpp"
 
 using sensorqc::ColumnLayout;
 using sensorqc::CsvParser;

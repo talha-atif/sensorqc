@@ -8,4 +8,4 @@ namespace sensorqc {
 /// On Windows this returns false (plain output), to avoid console encoding issues.
 [[nodiscard]] bool stdoutIsStyledTerminal() noexcept;
 
-} // namespace sensorqc
+}  // namespace sensorqc

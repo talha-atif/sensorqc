@@ -5,13 +5,13 @@
 #include <vector>
 
 #include "App.hpp"
-#include "config/Config.hpp"
-#include "config/ConfigFileParser.hpp"
-#include "input/CsvParser.hpp"
+#include "TestHarness.hpp"
 #include "analysis/QualityChecker.hpp"
 #include "analysis/QualityReport.hpp"
+#include "config/Config.hpp"
+#include "config/ConfigFileParser.hpp"
 #include "domain/Stream.hpp"
-#include "TestHarness.hpp"
+#include "input/CsvParser.hpp"
 
 using sensorqc::App;
 using sensorqc::ExitCode;

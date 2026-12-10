@@ -4,10 +4,10 @@
 #include <memory>
 #include <vector>
 
-#include "config/Config.hpp"
 #include "analysis/QualityReport.hpp"
-#include "domain/Stream.hpp"
 #include "checks/IStreamCheck.hpp"
+#include "config/Config.hpp"
+#include "domain/Stream.hpp"
 
 namespace sensorqc {
 
