@@ -17,14 +17,6 @@ namespace sensorqc {
 
 namespace {
 
-std::string_view stripUtf8Bom(std::string_view line) noexcept {
-    constexpr std::string_view kBom = "\xEF\xBB\xBF";
-    if (line.substr(0, kBom.size()) == kBom) {
-        line.remove_prefix(kBom.size());
-    }
-    return line;
-}
-
 bool isBlankOrComment(std::string_view line) noexcept {
     const std::string_view content = trimWhitespace(line);
     return content.empty() || content.front() == '#';

@@ -37,3 +37,8 @@ TEST_CASE("trimWhitespace: whitespace-only text becomes empty") {
     CHECK(sensorqc::trimWhitespace(" \t\r\n").empty());
     CHECK(sensorqc::trimWhitespace("  x  ") == "x");
 }
+TEST_CASE("stripUtf8Bom: removes the byte order mark only at the start") {
+    CHECK(sensorqc::stripUtf8Bom("\xEF\xBB\xBFstream_id") == "stream_id");
+    CHECK(sensorqc::stripUtf8Bom("stream_id") == "stream_id");
+    CHECK(sensorqc::stripUtf8Bom("") == "");
+}

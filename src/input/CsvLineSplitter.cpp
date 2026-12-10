@@ -2,6 +2,14 @@
 
 namespace sensorqc {
 
+std::string_view stripUtf8Bom(std::string_view line) noexcept {
+    constexpr std::string_view kBom = "\xEF\xBB\xBF";
+    if (line.substr(0, kBom.size()) == kBom) {
+        line.remove_prefix(kBom.size());
+    }
+    return line;
+}
+
 std::string_view trimWhitespace(std::string_view text) noexcept {
     constexpr std::string_view kWhitespace = " \t\r\n";
     const auto first = text.find_first_not_of(kWhitespace);

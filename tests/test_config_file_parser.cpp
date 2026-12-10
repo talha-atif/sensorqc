@@ -81,3 +81,7 @@ TEST_CASE("ConfigFileParser: a missing file throws ConfigError") {
     Config config;
     CHECK_THROWS(ConfigFileParser{}.parseFileInto("no/such/file.cfg", config), ConfigError);
 }
+TEST_CASE("ConfigFileParser: a UTF-8 byte order mark at the start is ignored") {
+    const Config config = parseText("\xEF\xBB\xBFinterval.IMU = 10\n");
+    CHECK(config.forStream("IMU").expectedInterval == 10);
+}

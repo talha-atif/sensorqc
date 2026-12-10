@@ -8,6 +8,9 @@ namespace sensorqc {
 /// Removes leading/trailing spaces, tabs, CR and LF.
 [[nodiscard]] std::string_view trimWhitespace(std::string_view text) noexcept;
 
+// Removes a UTF-8 byte order mark (written by Excel and some editors) from the start of a line
+[[nodiscard]] std::string_view stripUtf8Bom(std::string_view line) noexcept;
+
 class CsvLineSplitter {
 public:
     explicit CsvLineSplitter(char delimiter = ',') noexcept;

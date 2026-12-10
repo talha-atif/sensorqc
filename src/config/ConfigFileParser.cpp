@@ -97,7 +97,8 @@ void ConfigFileParser::parseInto(std::istream& in, const std::string& sourceName
     std::size_t lineNumber = 0;
     while (std::getline(in, line)) {
         ++lineNumber;
-        const std::string_view content = trimWhitespace(line);
+        const std::string_view content =
+            trimWhitespace(lineNumber == 1 ? stripUtf8Bom(line) : std::string_view(line));
         if (content.empty() || content.front() == '#') {
             continue;
         }
