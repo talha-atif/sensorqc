@@ -14,7 +14,7 @@ It needs no hardware, network or app. It uses only the C++ standard library.
 
 ```
 +----------------------------------------------------------------------------+
-| SENSOR DATA QUALITY REPORT                                  sensorqc 0.1.0 |
+| SENSOR DATA QUALITY REPORT                                  sensorqc 1.0.0 |
 +----------------------------------------------------------------------------+
   Input    data/02_missing.csv
   Records  23 in 2 streams | 0 malformed rows

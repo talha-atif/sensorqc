@@ -10,7 +10,7 @@ namespace sensorqc {
 struct TextReportOptions {
     bool verbose = false;          ///< also list every single finding under each stream
     std::string timeUnit = "ms";   ///< printed after intervals
-    std::string title;             ///< e.g. "sensorqc 0.1.0", shown in the banner if not empty
+    std::string title;             ///< e.g. "sensorqc 1.0.0", shown in the banner if not empty
     bool styled = false;           ///< ANSI colours + Unicode symbols; only for a real terminal
 };
 
