@@ -12,6 +12,7 @@ add_executable(sensorqc_tests
     test_out_of_order_check.cpp
     test_timing_gap_check.cpp
     test_quality_checker.cpp
+    test_text_report_writer.cpp
 )
 
 target_link_libraries(sensorqc_tests PRIVATE sensorqc_core sensorqc_warnings)

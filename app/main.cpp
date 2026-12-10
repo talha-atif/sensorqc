@@ -1,15 +1,18 @@
 #include <cstdlib>
 #include <exception>
-#include <iomanip>
 #include <iostream>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "Config.hpp"
 #include "CsvParser.hpp"
 #include "Errors.hpp"
 #include "Issue.hpp"
+#include "QualityChecker.hpp"
+#include "QualityReport.hpp"
 #include "Stream.hpp"
+#include "output/TextReportWriter.hpp"
 
 #ifndef SENSORQC_VERSION
 #define SENSORQC_VERSION "unknown"  // fallback if built without CMake
@@ -37,30 +40,25 @@ int main(int argc, char* argv[]) {
     }
 
     try {
-        const sensorqc::CsvParser parser{sensorqc::ColumnLayout{}};
+        const sensorqc::Config config;
+
+        const sensorqc::CsvParser parser{config.columns};
         sensorqc::StreamSet streams;
         std::vector<sensorqc::Issue> malformed;
-
         for (const std::string& file : files) {
             sensorqc::ParseResult result = parser.parseFile(file);
             streams.add(std::move(result.records));
             malformed.insert(malformed.end(), result.malformed.begin(), result.malformed.end());
         }
 
-        std::cout << "Read " << files.size() << " file(s): " << streams.totalRecords()
-                  << " records in " << streams.size() << " stream(s), " << malformed.size()
-                  << " malformed row(s)\n";
+        const sensorqc::QualityChecker checker(sensorqc::makeDefaultChecks());
+        sensorqc::QualityReport report = checker.analyze(streams, config);
+        report.fileIssues = std::move(malformed);
 
-        for (const auto& [id, stream] : streams) {
-            std::cout << "  " << std::left << std::setw(12) << id << ": " << stream.size()
-                      << " records\n";
-        }
-        for (const sensorqc::Issue& issue : malformed) {
-            std::cout << "  " << issue.location.file << ':' << issue.location.line << ": "
-                      << issue.detail << '\n';
-        }
+        const sensorqc::TextReportWriter writer(/*verbose=*/true, config.timeUnit);
+        writer.write(report, std::cout);
 
-        return malformed.empty() ? kExitClean : kExitIssuesFound;
+        return report.hasIssues() ? kExitIssuesFound : kExitClean;
     } catch (const sensorqc::InputError& e) {
         std::cerr << "error: " << e.what() << '\n';
         return kExitError;

@@ -28,6 +28,7 @@ add_library(sensorqc_core
     src/checks/DuplicateCheck.cpp
     src/checks/OutOfOrderCheck.cpp
     src/checks/TimingGapCheck.cpp
+    src/output/TextReportWriter.cpp
 )
 
 target_include_directories(sensorqc_core PUBLIC src)
