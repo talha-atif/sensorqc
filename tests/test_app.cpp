@@ -153,3 +153,11 @@ TEST_CASE("App: refuses to export onto an input file and leaves it untouched") {
                             std::istreambuf_iterator<char>());
     CHECK(after == content);
 }
+
+TEST_CASE("App: a recording without data rows is an error, not 'no irregularities'") {
+    const TempFile csv("sensorqc_app_header_only.csv", "stream_id,sequence,timestamp,v\n");
+    const RunResult result = runApp({csv.path()});
+    CHECK(result.code == ExitCode::Error);
+    CHECK(contains(result.err, "has a header but no data rows"));
+    CHECK(!contains(result.out, "no irregularities found"));
+}

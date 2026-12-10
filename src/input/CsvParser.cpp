@@ -47,6 +47,7 @@ ParseResult CsvParser::parse(std::istream& in, const std::string& sourceName) co
     std::optional<HeaderIndex> header;
     std::string line;
     std::size_t lineNumber = 0;
+    std::size_t dataRows = 0;
 
     while (std::getline(in, line)) {
         ++lineNumber;
@@ -58,10 +59,16 @@ ParseResult CsvParser::parse(std::istream& in, const std::string& sourceName) co
             continue;
         }
         if (!header) {
+            if (trimWhitespace(view).find('\r') != std::string_view::npos) {
+                throw InputError("'" + sourceName +
+                                 "' uses CR-only (classic Mac) line endings, which are not "
+                                 "supported; convert it to LF or CRLF line endings");
+            }
             header = parseHeader(view, sourceName);
             continue;
         }
 
+        ++dataRows;
         const SourceLocation location{sourceName, lineNumber};
         RowResult row = parseRow(view, *header, location);
         if (row.record) {
@@ -78,6 +85,10 @@ ParseResult CsvParser::parse(std::istream& in, const std::string& sourceName) co
 
     if (!header) {
         throw InputError("'" + sourceName + "' has no header line");
+    }
+
+    if (dataRows == 0) {
+        throw InputError("'" + sourceName + "' has a header but no data rows");
     }
     return result;
 }

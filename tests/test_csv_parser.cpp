@@ -160,3 +160,19 @@ TEST_CASE("Parser: a file that cannot be opened throws InputError") {
     const CsvParser parser{ColumnLayout{}};
     CHECK_THROWS(parser.parseFile("this/file/does/not/exist.csv"), InputError);
 }
+
+TEST_CASE("Parser: a header without any data rows makes the file unusable") {
+    CHECK_THROWS(parseText("stream_id,sequence,timestamp,v\n"), InputError);
+    CHECK_THROWS(parseText("stream_id,sequence,timestamp,v\n\n# only a comment\n"), InputError);
+}
+
+TEST_CASE("Parser: a file with only malformed rows is NOT empty: the rows are reported") {
+    const ParseResult result = parseText("stream_id,sequence,timestamp,v\nIMU,x,0,1.0\n");
+    CHECK(result.records.empty());
+    CHECK(result.malformed.size() == 1);
+}
+
+TEST_CASE("Parser: CR-only (classic Mac) line endings are rejected, not read as one line") {
+    CHECK_THROWS(parseText("stream_id,sequence,timestamp,v\rIMU,1,0,1.0\rIMU,2,10,1.0\r"),
+                 InputError);
+}
