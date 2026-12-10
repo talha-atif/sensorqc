@@ -109,11 +109,30 @@ std::string formatNumber(double value) {
     return text.str();
 }
 
+// Text from the input files (stream ids, file names, details) is printed as-is otherwise, so a
+// control character such as ESC could clear the screen or fake output in a terminal.
+std::string printable(std::string_view text) {
+    constexpr char kHex[] = "0123456789abcdef";
+    std::string result;
+    result.reserve(text.size());
+    for (const char c : text) {
+        const auto byte = static_cast<unsigned char>(c);
+        if (byte < 0x20 || byte == 0x7F) {
+            result += "\\x";
+            result += kHex[byte >> 4];
+            result += kHex[byte & 0x0F];
+        } else {
+            result += c;
+        }
+    }
+    return result;
+}
+
 std::string describeLocation(const SourceLocation& location) {
     if (location.file.empty()) {
         return {};
     }
-    return location.file + ":" + std::to_string(location.line);
+    return printable(location.file) + ":" + std::to_string(location.line);
 }
 
 std::string describeSequences(const Issue& issue) {
@@ -179,7 +198,7 @@ private:
         if (!report.inputFiles.empty()) {
             std::string files;
             for (const std::string& file : report.inputFiles) {
-                files += (files.empty() ? "" : ", ") + file;
+                files += (files.empty() ? "" : ", ") + printable(file);
             }
             out_ << "  " << style_.paint("Input  ", Tone::Muted) << "  " << files << '\n';
         }
@@ -194,8 +213,8 @@ private:
         }
         out_ << "  " << style_.paint("WARNINGS", Tone::Heading) << '\n';
         for (const std::string& warning : report.warnings) {
-            out_ << "    " << style_.mark(Tone::Warn) << ' ' << style_.paint(warning, Tone::Warn)
-                 << '\n';
+            out_ << "    " << style_.mark(Tone::Warn) << ' '
+                 << style_.paint(printable(warning), Tone::Warn) << '\n';
         }
         out_ << '\n';
     }
@@ -206,7 +225,7 @@ private:
         }
         std::size_t idWidth = 6;
         for (const StreamReport& stream : report.streams) {
-            idWidth = std::max(idWidth, stream.streamId.size());
+            idWidth = std::max(idWidth, printable(stream.streamId).size());
         }
 
         out_ << "  " << style_.paint("SUMMARY", Tone::Heading) << '\n';
@@ -226,7 +245,7 @@ private:
             const std::size_t duplicates = stream.countOf(IssueType::DuplicateExact) +
                                            stream.countOf(IssueType::DuplicateConflict);
 
-            out_ << "  " << padRight(stream.streamId, idWidth)
+            out_ << "  " << padRight(printable(stream.streamId), idWidth)
                  << padLeft(std::to_string(stream.recordCount), 9) << padLeft(interval, 10)
                  << padLeft(std::to_string(stream.sumOf(IssueType::MissingSequence)), 9)
                  << padLeft(inferredText, 10) << padLeft(std::to_string(duplicates), 12)
@@ -247,11 +266,11 @@ private:
         // Header rule with the stream name on the left and its status on the right
         const Tone statusTone = stream.issues.empty() ? Tone::Good : Tone::Bad;
         const std::string status = streamStatus(stream);
-        const std::size_t used =
-            3 + stream.streamId.size() + 1 + 1 + style_.markWidth() + 1 + status.size();
+        const std::string id = printable(stream.streamId);
+        const std::size_t used = 3 + id.size() + 1 + 1 + style_.markWidth() + 1 + status.size();
         const std::size_t fill = kWidth > used ? kWidth - used : 2;
         out_ << style_.paint(style_.rule(2, "━", '='), Tone::Muted) << ' '
-             << style_.paint(stream.streamId, Tone::Heading) << ' '
+             << style_.paint(id, Tone::Heading) << ' '
              << style_.paint(style_.rule(fill, "━", '='), Tone::Muted) << ' '
              << style_.mark(statusTone) << ' ' << style_.paint(status, statusTone) << '\n';
 
@@ -320,7 +339,7 @@ private:
                 if (!location.empty()) {
                     out_ << style_.dot() << style_.paint(location, Tone::Muted);
                 }
-                out_ << "\n      " << issue.detail << '\n';
+                out_ << "\n      " << printable(issue.detail) << '\n';
             }
         }
         out_ << '\n';
@@ -335,7 +354,7 @@ private:
         for (const Issue& issue : report.fileIssues) {
             out_ << "    " << style_.mark(Tone::Bad) << ' '
                  << style_.paint(describeLocation(issue.location), Tone::Muted) << "  "
-                 << issue.detail << '\n';
+                 << printable(issue.detail) << '\n';
         }
         out_ << '\n';
     }

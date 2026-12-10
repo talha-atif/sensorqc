@@ -191,3 +191,21 @@ TEST_CASE("TextReportWriter: warnings are shown before the summary") {
     CHECK(contains(text, "[~] settings for stream 'imu' are not used"));
     CHECK(text.find("WARNINGS") < text.find("SUMMARY"));
 }
+
+TEST_CASE("TextReportWriter: control characters from the data are shown, not executed") {
+    QualityReport report;
+    StreamReport stream = makeStream("IMU\x1b[2J", 1, true);
+    Issue issue = makeIssue(IssueType::OutOfOrder, 1, 1, 1, "late\rrecord");
+    issue.location = {"bad\x07name.csv", 3};
+    stream.issues.push_back(issue);
+    report.streams.push_back(stream);
+    report.inputFiles = {"bad\x07name.csv"};
+
+    const std::string text = render(report, true);
+    CHECK(text.find('\x1b') == std::string::npos);
+    CHECK(text.find('\a') == std::string::npos);
+    CHECK(text.find('\r') == std::string::npos);
+    CHECK(contains(text, "IMU\\x1b[2J"));
+    CHECK(contains(text, "late\\x0drecord"));
+    CHECK(contains(text, "bad\\x07name.csv:3"));
+}
