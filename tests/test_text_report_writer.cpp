@@ -1,31 +1,35 @@
+#include "output/TextReportWriter.hpp"
+
 #include <cstdint>
 #include <sstream>
 #include <string>
 
 #include "TestHarness.hpp"
-#include "output/TextReportWriter.hpp"
 
 using sensorqc::IReportWriter;
 using sensorqc::Issue;
 using sensorqc::IssueType;
 using sensorqc::QualityReport;
 using sensorqc::StreamReport;
+using sensorqc::TextReportOptions;
 using sensorqc::TextReportWriter;
 
 namespace {
 
-StreamReport makeStream(const std::string& id, std::size_t records, bool withInterval) {
+StreamReport makeStream(const std::string& id, std::size_t records, bool withInterval)
+{
     StreamReport stream;
     stream.streamId = id;
     stream.recordCount = records;
     if (withInterval) {
-        stream.config.expectedInterval = 10;  // gap factor stays 1.5 -> threshold 15
+        stream.config.expectedInterval = 10;   // gap factor stays 1.5 -> threshold 15
     }
     return stream;
 }
 
 Issue makeIssue(IssueType type, std::uint64_t from, std::uint64_t to, std::uint64_t count,
-                const std::string& detail) {
+                const std::string& detail)
+{
     Issue issue;
     issue.type = type;
     issue.streamId = "IMU";
@@ -38,7 +42,8 @@ Issue makeIssue(IssueType type, std::uint64_t from, std::uint64_t to, std::uint6
 }
 
 /// IMU with one issue of each main kind
-StreamReport makeProblemStream() {
+StreamReport makeProblemStream()
+{
     StreamReport imu = makeStream("IMU", 8, true);
     imu.issues = {
         makeIssue(IssueType::OutOfOrder, 3, 3, 1, "sequence 3 arrived after sequence 4"),
@@ -50,70 +55,98 @@ StreamReport makeProblemStream() {
     return imu;
 }
 
-std::string render(const QualityReport& report, bool verbose = false) {
+std::string render(const QualityReport& report, bool verbose = false, bool styled = false)
+{
+    TextReportOptions options;
+    options.verbose = verbose;
+    options.title = "sensorqc test";
+    options.styled = styled;
+
     std::ostringstream out;
-    const TextReportWriter writer(verbose, "ms");
-    const IReportWriter& asInterface = writer;  // used polymorphically, as App will
+    const TextReportWriter writer(options);
+    const IReportWriter& asInterface = writer;   // used polymorphically, as App does
     asInterface.write(report, out);
     return out.str();
 }
 
-bool contains(const std::string& text, const std::string& part) {
+bool contains(const std::string& text, const std::string& part)
+{
     return text.find(part) != std::string::npos;
 }
 
-}  // namespace
+} // namespace
 
-TEST_CASE("TextReportWriter: clean stream shows its settings and OK") {
+TEST_CASE("TextReportWriter: clean stream shows banner, settings and OK")
+{
     QualityReport report;
+    report.inputFiles = {"imu.csv"};
     report.streams.push_back(makeStream("IMU", 20, true));
     const std::string text = render(report);
 
-    CHECK(contains(text, "Records: 20 in 1 stream, 0 malformed rows"));
-    CHECK(contains(text, "--- Stream IMU ---"));
-    CHECK(contains(text, ": 20\n"));
-    CHECK(contains(text, "10 ms (gap if > 15 ms)"));
-    CHECK(contains(text, ": OK\n"));
-    CHECK(contains(text, "Overall: no irregularities found"));
+    CHECK(contains(text, "SENSOR DATA QUALITY REPORT"));
+    CHECK(contains(text, "sensorqc test"));
+    CHECK(contains(text, "Input    imu.csv"));
+    CHECK(contains(text, "Records  20 in 1 stream | 0 malformed rows"));
+    CHECK(contains(text, "== IMU ="));
+    CHECK(contains(text, "20 records | expected every 10 ms | gap if > 15 ms"));
+    CHECK(contains(text, "[+] OK"));
+    CHECK(contains(text, "[+] RESULT: no irregularities found | 20 records in 1 stream"));
 }
 
-TEST_CASE("TextReportWriter: confirmed and inferred missing are separate lines") {
+TEST_CASE("TextReportWriter: summary table has one row per stream and a legend")
+{
     QualityReport report;
     report.streams.push_back(makeProblemStream());
     const std::string text = render(report);
 
-    CHECK(contains(text, "Missing, CONFIRMED (sequence)  : 2 records in 1 range\n"));
-    CHECK(contains(text, "Missing, INFERRED (timestamps) : ~4 records in 1 gap\n"));
-    CHECK(contains(text, "Timing gaps (explained)        : 1\n"));
-    CHECK(contains(text, "1 exact, 0 conflicting"));
-    CHECK(contains(text, "Out-of-order records           : 1\n"));
-    CHECK(contains(text, ": 5 issues\n"));
-    CHECK(contains(text, "Overall: 5 issues in streams, 0 malformed rows"));
+    CHECK(contains(text, "Stream  Records  Interval  Missing  Inferred  Duplicates  Late  Status"));
+    CHECK(contains(text, "IMU           8     10 ms        2        ~4           1     1  [x] 5 issues"));
+    CHECK(contains(text, "Inferred = estimated from timestamps only"));
 }
 
-TEST_CASE("TextReportWriter: stream without interval says timing was skipped") {
+TEST_CASE("TextReportWriter: confirmed and inferred missing are separate lines")
+{
+    QualityReport report;
+    report.streams.push_back(makeProblemStream());
+    const std::string text = render(report);
+
+    CHECK(contains(text, "[x]  Confirmed by sequence      2 records in 1 range\n"));
+    CHECK(contains(text, "[~]  Inferred from timestamps   ~4 records in 1 gap (estimate)\n"));
+    CHECK(contains(text, "[i]  Gaps explained by missing  1\n"));
+    CHECK(contains(text, "[~]  Duplicates                 1 exact, 0 conflicting\n"));
+    CHECK(contains(text, "[~]  Out-of-order records       1\n"));
+    CHECK(contains(text, "[x] RESULT: 5 issues in 1 of 1 stream\n"));
+}
+
+TEST_CASE("TextReportWriter: stream without interval says timing was skipped")
+{
     QualityReport report;
     report.streams.push_back(makeStream("ACOUSTIC", 4, false));
     const std::string text = render(report);
 
-    CHECK(contains(text, "not configured - timing checks skipped"));
-    CHECK(contains(text, "Missing, INFERRED (timestamps) : n/a\n"));
+    CHECK(contains(text, "no interval configured, timing checks skipped"));
+    CHECK(contains(text, "[-]  Inferred from timestamps   skipped (no interval)\n"));
+    CHECK(contains(text, "[-]  Timing checks              skipped (no interval)\n"));
 }
 
-TEST_CASE("TextReportWriter: details are listed only in verbose mode") {
+TEST_CASE("TextReportWriter: findings are listed only in verbose mode")
+{
     QualityReport report;
     report.streams.push_back(makeProblemStream());
 
     const std::string quiet = render(report, false);
     const std::string verbose = render(report, true);
 
-    CHECK(!contains(quiet, "Details:"));
-    CHECK(contains(verbose, "Details:"));
-    CHECK(contains(verbose,
-                   "- Missing (confirmed by sequence): sequences 6-7 never received [test.csv:9]"));
+    CHECK(!contains(quiet, "Findings"));
+    CHECK(contains(quiet, "Run with --verbose"));
+    CHECK(contains(verbose, "Findings"));
+    CHECK(contains(verbose, "> Missing (confirmed by sequence) | seq 6-7 | test.csv:9\n"
+                            "      sequences 6-7 never received\n"));
+    CHECK(!contains(verbose, "Run with --verbose"));
 }
 
-TEST_CASE("TextReportWriter: malformed rows are always listed with their location") {
+TEST_CASE("TextReportWriter: malformed rows are always listed with their location")
+{
     QualityReport report;
     report.streams.push_back(makeStream("IMU", 3, true));
     Issue malformed;
@@ -123,20 +156,39 @@ TEST_CASE("TextReportWriter: malformed rows are always listed with their locatio
     report.fileIssues.push_back(malformed);
 
     const std::string text = render(report);
-    CHECK(contains(text, "--- Malformed rows (skipped) ---"));
-    CHECK(contains(text, "data.csv:12  invalid timestamp 'x'"));
-    CHECK(contains(text, "Overall: 0 issues in streams, 1 malformed row"));
+    CHECK(contains(text, "MALFORMED ROWS (skipped)"));
+    CHECK(contains(text, "[x] data.csv:12  invalid timestamp 'x'"));
+    CHECK(contains(text, "[x] RESULT: 1 malformed row\n"));
 }
 
-TEST_CASE("TextReportWriter: streams appear in report order") {
+TEST_CASE("TextReportWriter: streams appear in report order")
+{
     QualityReport report;
     report.streams.push_back(makeStream("ACOUSTIC", 4, true));
     report.streams.push_back(makeStream("IMU", 20, true));
     const std::string text = render(report);
 
-    const auto acoustic = text.find("--- Stream ACOUSTIC ---");
-    const auto imu = text.find("--- Stream IMU ---");
+    const auto acoustic = text.find("== ACOUSTIC ");
+    const auto imu = text.find("== IMU ");
     CHECK(acoustic != std::string::npos);
     CHECK(imu != std::string::npos);
     CHECK(acoustic < imu);
+}
+
+TEST_CASE("TextReportWriter: plain mode is pure ASCII, styled mode adds colour and symbols")
+{
+    QualityReport report;
+    report.streams.push_back(makeProblemStream());
+
+    const std::string plain = render(report, true, false);
+    bool ascii = true;
+    for (const char c : plain) {
+        ascii = ascii && static_cast<unsigned char>(c) < 128 && c != '\033';
+    }
+    CHECK(ascii);   // safe to redirect into files and pipes
+
+    const std::string styled = render(report, true, true);
+    CHECK(contains(styled, "\033["));   // ANSI colour codes
+    CHECK(contains(styled, "✘"));
+    CHECK(contains(styled, "━━"));
 }

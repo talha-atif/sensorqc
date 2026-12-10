@@ -73,3 +73,8 @@ TEST_CASE("CliParser: command-line options override the --config file") {
     CHECK(cli.config.forStream("IMU").expectedInterval == 20);
     CHECK(cli.config.forStream("ACOUSTIC").expectedInterval == 50);
 }
+TEST_CASE("CliParser: --no-color turns styled output off")
+{
+    CHECK(parse({"a.csv"}).config.color);
+    CHECK(!parse({"--no-color", "a.csv"}).config.color);
+}

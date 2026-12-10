@@ -33,6 +33,7 @@ struct StreamReport {
 struct QualityReport {
     std::vector<StreamReport> streams;  //  sorted by streamId
     std::vector<Issue> fileIssues;      //  MalformedRow issues from parsing
+    std::vector<std::string> inputFiles;  //  the files that were read (shown in the report)
 
     [[nodiscard]] std::size_t totalRecords() const noexcept;
     [[nodiscard]] bool hasIssues() const noexcept;

@@ -79,7 +79,7 @@ TEST_CASE("App: clean data exits with Clean") {
                        "IMU,2,10,1.0\n");
     const RunResult result = runApp({"--interval", "IMU=10", csv.path()});
     CHECK(result.code == ExitCode::Clean);
-    CHECK(contains(result.out, "Overall: no irregularities found"));
+    CHECK(contains(result.out, "RESULT: no irregularities found"));
 }
 
 TEST_CASE("App: irregular data exits with IssuesFound and is reported") {

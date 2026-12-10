@@ -39,6 +39,7 @@ struct Config {
     std::string timeUnit = "ms";
     std::optional<std::string> exportPath;
     bool verbose = false;
+    bool color = true;  // --no-color turns colours and symbols off
 
     [[nodiscard]] StreamConfig forStream(std::string_view streamId) const;
 

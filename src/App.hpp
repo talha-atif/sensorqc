@@ -15,8 +15,11 @@ enum class ExitCode : int {
 
 class App {
 public:
+    /// args: the command-line arguments WITHOUT the program name.
+    /// styledOutput: 'out' is an interactive terminal, so the report may use colours
+    /// and Unicode symbols (unless --no-color is given). Tests use the plain default.
     [[nodiscard]] ExitCode run(const std::vector<std::string>& args, std::ostream& out,
-                               std::ostream& err) const;
+                               std::ostream& err, bool styledOutput = false) const;
 
     [[nodiscard]] static std::string_view version() noexcept;
 };

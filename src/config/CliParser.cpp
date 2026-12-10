@@ -39,6 +39,7 @@ std::string_view CliParser::usage() noexcept {
            "  --set KEY=VALUE       any config-file setting, e.g. --set column.sequence=seq\n"
            "  --export FILE         also write all irregularities to a CSV file\n"
            "  --verbose, -v         list every finding, not only the counts\n"
+           "  --no-color            plain text output, even in a terminal\n"
            "  --help, -h            show this help\n"
            "\n"
            "Exit codes: 0 = no irregularities, 1 = irregularities found, 2 = error\n";
@@ -75,6 +76,8 @@ CommandLine CliParser::parse(const std::vector<std::string>& args) const {
             config.exportPath = requireValue(args, i);
         } else if (arg == "--verbose" || arg == "-v") {
             config.verbose = true;
+        } else if (arg == "--no-color") {
+            config.color = false;
         } else if (!arg.empty() && arg.front() == '-') {
             throw ConfigError("unknown option '" + arg + "'");
         } else {

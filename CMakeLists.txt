@@ -15,6 +15,7 @@ endif()
 
 add_library(sensorqc_core
     src/App.cpp
+    src/common/Terminal.cpp
     src/domain/Record.cpp
     src/domain/Issue.cpp
     src/domain/Stream.cpp

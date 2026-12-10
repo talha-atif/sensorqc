@@ -54,20 +54,23 @@ std::string_view App::version() noexcept {
 }
 
 ExitCode App::run(const std::vector<std::string>& args, std::ostream& out,
-                  std::ostream& err) const {
-    out << "sensorqc " << version() << '\n';
-
+                  std::ostream& err, bool styledOutput) const {
     try {
         const CommandLine cli = CliParser{}.parse(args);
         if (cli.helpRequested) {
-            out << CliParser::usage();
+            out << "sensorqc " << version() << '\n' << CliParser::usage();
             return ExitCode::Clean;
         }
 
-        const QualityReport report = analyzeFiles(cli.config);
+        QualityReport report = analyzeFiles(cli.config);
+        report.inputFiles = cli.config.inputFiles;
 
-        const TextReportWriter writer(cli.config.verbose, cli.config.timeUnit);
-        writer.write(report, out);
+        TextReportOptions options;
+        options.verbose = cli.config.verbose;
+        options.timeUnit = cli.config.timeUnit;
+        options.title = "sensorqc " + std::string(version());
+        options.styled = styledOutput && cli.config.color;
+        TextReportWriter{options}.write(report, out);
 
         if (cli.config.exportPath) {
             exportIssues(report, *cli.config.exportPath);
