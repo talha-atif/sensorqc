@@ -123,7 +123,6 @@ TEST_CASE("TimingGapCheck: timestamps at the int64 limits do not overflow") {
     constexpr std::int64_t kMin = std::numeric_limits<std::int64_t>::min();
     constexpr std::int64_t kMax = std::numeric_limits<std::int64_t>::max();
 
-    // A huge jump FORWARD is a gap, never a regression
     const auto forward = runCheck({{1, kMin}, {2, kMax}}, makeConfig(10));
     CHECK(forward.size() == 1);
     if (forward.size() == 1) {
@@ -131,7 +130,6 @@ TEST_CASE("TimingGapCheck: timestamps at the int64 limits do not overflow") {
         CHECK(forward[0].count > 1000000000000000000ULL);
     }
 
-    // A huge jump BACKWARD is a regression and must not be missed
     const auto backward = runCheck({{1, kMax}, {2, kMin}}, makeConfig(10));
     CHECK(backward.size() == 1);
     if (backward.size() == 1) {

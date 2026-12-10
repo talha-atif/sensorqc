@@ -171,3 +171,29 @@ TEST_CASE("QualityReport: hasIssues is false when clean, true for file issues al
     report.fileIssues.push_back(Issue{});
     CHECK(report.hasIssues());
 }
+bool anyWarningContains(const QualityReport& report, const std::string& a, const std::string& b) {
+    for (const std::string& warning : report.warnings) {
+        if (warning.find(a) != std::string::npos && warning.find(b) != std::string::npos) {
+            return true;
+        }
+    }
+    return false;
+}
+
+TEST_CASE("QualityChecker: settings for a stream that is not in the data produce a warning") {
+    Config config = makeConfig();
+    config.streams["imu"] = StreamOverride{10, std::nullopt};
+    config.streams["GPS"] = StreamOverride{100, std::nullopt};
+
+    const QualityChecker checker(sensorqc::makeDefaultChecks());
+    const QualityReport report = checker.analyze(makeStreams(), config);
+
+    CHECK(report.warnings.size() == 2);
+    CHECK(anyWarningContains(report, "'imu'", "did you mean 'IMU'"));
+    CHECK(anyWarningContains(report, "'GPS'", "streams: ACOUSTIC, IMU"));
+}
+
+TEST_CASE("QualityChecker: settings that match the data produce no warning") {
+    const QualityChecker checker(sensorqc::makeDefaultChecks());
+    CHECK(checker.analyze(makeStreams(), makeConfig()).warnings.empty());
+}

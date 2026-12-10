@@ -180,3 +180,14 @@ TEST_CASE("TextReportWriter: plain mode is pure ASCII, styled mode adds colour a
     CHECK(contains(styled, "✘"));
     CHECK(contains(styled, "━━"));
 }
+
+TEST_CASE("TextReportWriter: warnings are shown before the summary") {
+    QualityReport report;
+    report.streams.push_back(makeStream("IMU", 20, true));
+    report.warnings.push_back("settings for stream 'imu' are not used");
+    const std::string text = render(report);
+
+    CHECK(contains(text, "WARNINGS"));
+    CHECK(contains(text, "[~] settings for stream 'imu' are not used"));
+    CHECK(text.find("WARNINGS") < text.find("SUMMARY"));
+}

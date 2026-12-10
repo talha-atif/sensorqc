@@ -151,6 +151,7 @@ public:
 
     void print(const QualityReport& report) {
         printBanner(report);
+        printWarnings(report);
         printSummary(report);
         for (const StreamReport& stream : report.streams) {
             printStream(stream);
@@ -185,6 +186,18 @@ private:
         out_ << "  " << style_.paint("Records", Tone::Muted) << "  " << report.totalRecords()
              << " in " << plural(report.streams.size(), "stream") << style_.dot()
              << plural(report.fileIssues.size(), "malformed row") << "\n\n";
+    }
+
+    void printWarnings(const QualityReport& report) {
+        if (report.warnings.empty()) {
+            return;
+        }
+        out_ << "  " << style_.paint("WARNINGS", Tone::Heading) << '\n';
+        for (const std::string& warning : report.warnings) {
+            out_ << "    " << style_.mark(Tone::Warn) << ' ' << style_.paint(warning, Tone::Warn)
+                 << '\n';
+        }
+        out_ << '\n';
     }
 
     void printSummary(const QualityReport& report) {
