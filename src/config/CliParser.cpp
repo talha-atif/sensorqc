@@ -57,6 +57,14 @@ CommandLine CliParser::parse(const std::vector<std::string>& args) const {
     CommandLine result;
     Config& config = result.config;
 
+    // --help must work even if the rest of the command line or the config file is broken
+    for (const std::string& arg : args) {
+        if (arg == "--help" || arg == "-h") {
+            result.helpRequested = true;
+            return result;
+        }
+    }
+
     for (std::size_t i = 0; i < args.size(); ++i) {
         if (args[i] == "--config") {
             fileParser_.parseFileInto(requireValue(args, i), config);
@@ -66,10 +74,6 @@ CommandLine CliParser::parse(const std::vector<std::string>& args) const {
     for (std::size_t i = 0; i < args.size(); ++i) {
         const std::string& arg = args[i];
 
-        if (arg == "--help" || arg == "-h") {
-            result.helpRequested = true;
-            return result;  // nothing else matters
-        }
         if (arg == "--config") {
             ++i;  // already handled in pass 1
         } else if (arg == "--interval") {

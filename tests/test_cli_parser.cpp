@@ -84,3 +84,9 @@ TEST_CASE("CliParser: an option value that looks like an option is rejected") {
     CHECK_THROWS(parse({"--gap-factor", "-1", "a.csv"}), ConfigError);  // a number: range error
     CHECK(parse({"--export", "out.csv", "a.csv"}).config.exportPath == std::string("out.csv"));
 }
+
+TEST_CASE("CliParser: --help wins over a broken command line or config file") {
+    CHECK(parse({"--config", "no/such/file.cfg", "--help"}).helpRequested);
+    CHECK(parse({"--bogus", "-h"}).helpRequested);
+    CHECK(parse({"--interval", "IMU=0", "--help"}).helpRequested);
+}
