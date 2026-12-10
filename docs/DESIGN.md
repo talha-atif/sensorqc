@@ -307,7 +307,7 @@ private:
 
 Rules:
 - **Header:** the first line that is not blank and not a comment. It must contain each of the three key columns (by their configured names) **exactly once**, in any order. Every other column is a measurement value. A missing or repeated key column, or a file with no header, throws `InputError`, because the whole file is unusable.
-- **Skipped lines:** blank lines and lines starting with `#` (comment lines let the sample datasets document their expected issues). Line numbers in reports are always the *physical* line numbers.
+- **Skipped lines:** blank lines anywhere, and lines starting with `#` **above the header** (comment lines let the sample datasets document their expected issues). Below the header such a line is parsed as data, so a stream id starting with `#` is never dropped silently; a `# note` there becomes a reported malformed row. Line numbers in reports are always the *physical* line numbers.
 - **Robustness:** a UTF-8 byte-order mark before the header is removed (`stripUtf8Bom`, shared with the config parser). Windows line endings (CRLF) work because the splitter trims `\r`. A header line that still contains a `\r` means classic-Mac CR-only line endings, which would turn the whole file into one line; it throws `InputError`.
 - **Empty recordings:** a header with no data rows throws `InputError` ("has a header but no data rows"), so an empty file is never reported as clean. A file whose rows are all malformed is not empty: the rows are reported. A directory given as input is rejected before opening.
 - **Rows:** each data row needs the key columns plus **at least 1** value. A row may have more values than the header names, so mixed-stream files with different value counts work under one header (decision 8). Values are kept in file order. Their names are not stored, because no check needs them.
@@ -447,7 +447,7 @@ Storing the resolved `StreamConfig` in the report means the report shows exactly
 1. A banner with the title (`sensorqc <version>`), the input files, and the record and malformed-row counts.
 2. A **summary table**: one row per stream with records, interval, confirmed missing, inferred missing (`~`), duplicates, late records and status, plus a legend.
 3. **One section per stream**: a header rule with name and status, the settings used, and the checks grouped by question: *Missing data* (confirmed and inferred on **separate lines**, FR-OUT-02), *Timing* (explained gaps, regressions) and *Integrity* (duplicates, out of order). With `--verbose`, a *Findings* list gives each issue with its sequence numbers, `file:line` and detail.
-4. **Malformed rows**: always listed, because they tell the user exactly what to fix.
+4. **Malformed rows**: the first 20 are always listed, because they tell the user exactly what to fix; the rest only with `--verbose` (a "... and N more" line points to `--verbose`/`--export`).
 5. A one-line **RESULT**, plus a hint to use `--verbose`.
 
 Implementation: an internal `ReportPrinter` has one method per section. An internal `Style` class makes **every visual decision** (colour codes, symbols, rules). The printer only states the meaning of a line (`Tone`: Good / Info / Warn / Bad / Muted). Finding severity: ✘ Bad = data lost or wrong (missing, conflicting duplicate, regression, malformed); ▲ Warn = suspicious or estimated (inferred, exact duplicate, out of order); • Info = explained timing gap.
@@ -479,11 +479,11 @@ int main(int argc, char* argv[])
 }
 ```
 
-`App::run`: parse the command line → `--help` prints the version and usage → refuse an `--export` path that is the same file as an input (`std::filesystem::equivalent`, so every spelling and symlinks are caught) → otherwise parse every input file into one `StreamSet`, run the `QualityChecker`, add the malformed rows and the input files, write the text report to `out`, write the optional CSV export, and return `IssuesFound` or `Clean`. Because output goes to the given streams, the whole program is tested in memory (`tests/test_app.cpp`).
+`App::run`: parse the command line → `--help` prints the version and usage → refuse an `--export` path that is the same file as an input or `--config` file (`std::filesystem::equivalent`, so every spelling and symlinks are caught) → otherwise parse every input file into one `StreamSet`, run the `QualityChecker`, add the malformed rows and the input files, write the text report to `out`, write the optional CSV export, and return `IssuesFound` or `Clean`. Because output goes to the given streams, the whole program is tested in memory (`tests/test_app.cpp`).
 
 | Situation | Mechanism | Exit code |
 |---|---|---|
-| Bad CLI or config, or `--export` onto an input file | `ConfigError`. Message plus usage on `err` | 2 |
+| Bad CLI or config, or `--export` onto an input or config file | `ConfigError`. Message plus usage on `err` | 2 |
 | Export file cannot be opened or fully written (checked after `flush`, e.g. disk full) | `OutputError`. Message on `err` (the report was already printed) | 2 |
 | Input file cannot be opened, or header unusable | `InputError`. Message on `err` | 2 |
 | Bad data row | **Not an exception.** It becomes a `MalformedRow` issue | 1 |
@@ -546,7 +546,7 @@ The core is built as a **library** so the tests link against exactly the code th
 - `TEST_CASE("name") { ... }` registers itself through a static `Registrar`. The registry is a function-local static, which avoids the static-initialisation-order fiasco. Unique names come from a two-level `TH_CONCAT` with `__LINE__`.
 - `CHECK(expr)` records the failure with file and line, and the test continues. `CHECK_THROWS(expr, Type)` and `CHECK_NOTHROW(expr)` are also provided.
 - The runner prints `[ PASS ]`/`[ FAIL ]` per test and `N/M tests passed`, catches unexpected exceptions, and returns non-zero on failure (needed by CTest).
-- 147 test cases: unit tests for every class, plus end-to-end tests that assert the exact findings per stream on all three datasets.
+- 150 test cases: unit tests for every class, plus end-to-end tests that assert the exact findings per stream on all three datasets.
 
 ---
 
@@ -633,3 +633,4 @@ Each step was one small commit that built with zero warnings and passed all test
 | Report | Summary table, grouped checks, severity symbols, colours only in a real terminal (`Terminal.hpp`), `TextReportOptions` | Faster to understand, while files and pipes stay plain text |
 | Robustness (after a test and review pass) | `--export` onto an input file refused. Empty recordings and CR-only line endings rejected instead of reported clean. Timing check compares before subtracting (no int64 overflow). Warnings for settings of unknown streams. Directories rejected as input or config. Control characters escaped in the report. Option values may not look like options. `--help` checked first. BOM allowed in config files. Export write errors detected. Singular "1 record". Summary columns sized to their content | Found by testing about 100 hostile inputs, with AddressSanitizer and UndefinedBehaviorSanitizer |
 | Retest follow-ups | The unknown-stream warning lists at most 10 stream names ("and N more"). The gap factor is limited to 1–1000 | With 100,000 streams the warning was a 789,000-character line; `--gap-factor 1e308` gave "gap if > inf" |
+| Round-3 test fixes | `--export` also refuses the `--config` file(s) (`Config::configFiles`). `#` comments only above the header. At most 20 malformed rows without `--verbose` | The config file could be overwritten; rows with a stream id starting with `#` were dropped silently; 1M bad rows gave a 1M-line report |

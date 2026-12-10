@@ -151,7 +151,7 @@ Bluetooth, GUI, physical sensor or hardware, behaviour classification, Faird int
 | 7 | Stream with no interval | Timing checks are **skipped for that stream**, with a visible warning (estimating the interval is listed as future work) |
 | 8 | Mixed-stream file, different value counts | A row may have **any number (≥ 1)** of values, even more than the header names. Values are kept in file order; their names are not needed by any check and are not stored |
 | 9 | Duplicate vs. out-of-order precedence | If a sequence number was already seen, the record is a **duplicate** and is not also counted as out-of-order |
-| 10 | Comments in CSV files | Lines starting with `#` are skipped, so the sample datasets can document their expected results |
+| 10 | Comments in CSV files | Lines starting with `#` above the header are skipped, so the sample datasets can document their expected results. Below the header they are data, so nothing is dropped silently |
 | 11 | Several input files in one run | They are treated as **one recording**: rows with the same `stream_id` are merged. Different recordings are checked in separate runs |
 | 12 | Inferred missing when sequence numbers also jump | Inferred when Δt > gap factor × interval × Δseq, i.e. when the time gap is larger than the confirmed missing records explain |
 | 13 | Report appearance | Colours and Unicode symbols only in an interactive terminal (`--no-color` and `NO_COLOR` turn them off). Files and pipes get plain ASCII |

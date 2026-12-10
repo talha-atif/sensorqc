@@ -59,7 +59,7 @@ zero warnings, all tests pass, and both builds produce identical reports.
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build
-ctest --test-dir build --output-on-failure        # 147 unit and end-to-end tests
+ctest --test-dir build --output-on-failure        # 150 unit and end-to-end tests
 ```
 
 Run it on the sample datasets (the intervals come from `data/sensorqc.cfg`):
@@ -168,7 +168,8 @@ numbers, the CSV file and line, and an explanation for every issue:
     > Duplicate (conflicting data) | seq 12 | data/03_duplicates_out_of_order.csv:31
       conflicts with data/03_duplicates_out_of_order.csv:30 (different measurement values)
 ```
-Malformed rows are always listed, with or without `--verbose`.
+The first 20 malformed rows are always listed, with or without `--verbose`; `--verbose` and
+`--export` show all of them.
 
 ### `--export FILE`: save all findings as CSV
 Writes one row per irregularity, for spreadsheets or further scripts. The text report is still
@@ -183,8 +184,9 @@ IMU,inferred_missing,14,15,130,3,data/02_missing.csv,29,time gap 40 between sequ
 ```
 `type` is one of `missing_sequence`, `inferred_missing`, `timing_gap`, `duplicate_exact`,
 `duplicate_conflict`, `out_of_order`, `timestamp_regression`, `malformed_row`.
-An existing export file is overwritten, but never an input file: `--export data.csv data.csv`
-(under any spelling of the path) is refused with exit code 2 before anything is read.
+An existing export file is overwritten, but never an input or configuration file:
+`--export data.csv data.csv` or `--config my.cfg --export my.cfg ...` (under any spelling of the
+path, or via a link) is refused with exit code 2 before anything is read.
 If the export cannot be written completely, e.g. because the disk is full, the run ends with
 exit code 2.
 
@@ -246,7 +248,9 @@ IMU,2,10,0.011,0.003,9.833,0.039,0.038,-0.008
 - **Streams:** either all in one interleaved file, or one file per stream, or a mix. Rows from
   all given files are grouped by `stream_id`. *Arrival order* is the order of the files on
   the command line, then the line order inside each file.
-- **Skipped lines:** blank lines and lines starting with `#` (comments).
+- **Skipped lines:** blank lines anywhere, and comment lines starting with `#` **above the
+  header**. Below the header a line starting with `#` is read as data (e.g. a stream id `#IMU`),
+  so no data row can disappear silently.
 - **Accepted formats:** a UTF-8 byte-order mark and Windows line endings (CRLF).
 - **Bad rows:** a row with too few fields, an empty stream id or an invalid number is
   reported as a *malformed row* with file and line. It is skipped and processing continues.
@@ -406,7 +410,7 @@ Each dataset documents its planted problems and the expected result in its `#` h
 | `data/03_duplicates_out_of_order.csv` | Exact and conflicting duplicates, late records | IMU: 1 exact, 1 conflicting, 2 out of order; ACOUSTIC: 1 exact, 1 out of order; exit code 1 |
 | `data/sensorqc.cfg` | Intervals for the sample streams | |
 
-**Tests** (`tests/`, 147 test cases, run with `ctest`):
+**Tests** (`tests/`, 150 test cases, run with `ctest`):
 - **Unit tests** cover every class: parser edge cases, each check, the configuration, and the report writers.
 - **End-to-end tests** (`tests/test_datasets.cpp`) run the real pipeline on the three datasets
   and assert the **exact** counts per stream and the exit code. This demonstrates that
