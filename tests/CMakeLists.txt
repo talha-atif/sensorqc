@@ -16,7 +16,10 @@ add_executable(sensorqc_tests
     test_text_report_writer.cpp
     test_config_file_parser.cpp
     test_cli_parser.cpp
+    test_datasets.cpp
 )
 
 target_link_libraries(sensorqc_tests PRIVATE sensorqc_core sensorqc_warnings)
+
+target_compile_definitions(sensorqc_tests PRIVATE SENSORQC_DATA_DIR="${PROJECT_SOURCE_DIR}/data")
 add_test(NAME unit_tests COMMAND sensorqc_tests)
