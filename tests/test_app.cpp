@@ -176,3 +176,16 @@ TEST_CASE("App: a directory is rejected as input file and as config file") {
     CHECK(config.code == ExitCode::Error);
     CHECK(contains(config.err, "is a directory"));
 }
+
+TEST_CASE("App: a failed write to the export file is reported") {
+    if (!std::filesystem::exists("/dev/full")) {
+        return;  // Linux only: every write to /dev/full fails with "disk full"
+    }
+    const TempFile csv("sensorqc_app_export_full.csv",
+                       "stream_id,sequence,timestamp,v\n"
+                       "IMU,1,0,1.0\n"
+                       "IMU,3,20,1.0\n");
+    const RunResult result = runApp({"--export", "/dev/full", csv.path()});
+    CHECK(result.code == ExitCode::Error);
+    CHECK(contains(result.err, "could not write all data to export file"));
+}

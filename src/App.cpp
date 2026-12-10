@@ -60,6 +60,11 @@ void exportIssues(const QualityReport& report, const std::string& path) {
         throw OutputError("cannot write export file '" + path + "'");
     }
     CsvIssueWriter{}.write(report, file);
+    file.flush();
+    // e.g. a full disk: the stream only reports the failure, nothing throws by itself
+    if (!file) {
+        throw OutputError("could not write all data to export file '" + path + "'");
+    }
 }
 
 }  // namespace
