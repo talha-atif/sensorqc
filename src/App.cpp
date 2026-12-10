@@ -45,12 +45,18 @@ void ensureExportIsNotAnInput(const Config& config) {
         return;
     }
     const std::filesystem::path exportPath(*config.exportPath);
-    for (const std::string& input : config.inputFiles) {
+    const auto refuseIfSame = [&](const std::string& file, const std::string& kind) {
         std::error_code error;  // the error_code overload never throws
-        if (std::filesystem::equivalent(exportPath, input, error)) {
-            throw ConfigError("export file '" + *config.exportPath + "' is also an input file ('" +
-                              input + "'); refusing to overwrite the recording");
+        if (std::filesystem::equivalent(exportPath, file, error)) {
+            throw ConfigError("export file '" + *config.exportPath + "' is also the " + kind +
+                              " ('" + file + "'); refusing to overwrite it");
         }
+    };
+    for (const std::string& input : config.inputFiles) {
+        refuseIfSame(input, "input file");
+    }
+    for (const std::string& configFile : config.configFiles) {
+        refuseIfSame(configFile, "configuration file");
     }
 }
 

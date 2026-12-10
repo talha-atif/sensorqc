@@ -67,7 +67,9 @@ CommandLine CliParser::parse(const std::vector<std::string>& args) const {
 
     for (std::size_t i = 0; i < args.size(); ++i) {
         if (args[i] == "--config") {
-            fileParser_.parseFileInto(requireValue(args, i), config);
+            const std::string& path = requireValue(args, i);
+            fileParser_.parseFileInto(path, config);
+            config.configFiles.push_back(path);
         }
     }
 

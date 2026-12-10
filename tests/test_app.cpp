@@ -146,7 +146,7 @@ TEST_CASE("App: refuses to export onto an input file and leaves it untouched") {
 
     const RunResult result = runApp({"--export", otherSpelling, csv.path()});
     CHECK(result.code == ExitCode::Error);
-    CHECK(contains(result.err, "is also an input file"));
+    CHECK(contains(result.err, "is also the input file"));
 
     std::ifstream file(csv.path());
     const std::string after((std::istreambuf_iterator<char>(file)),
@@ -188,4 +188,22 @@ TEST_CASE("App: a failed write to the export file is reported") {
     const RunResult result = runApp({"--export", "/dev/full", csv.path()});
     CHECK(result.code == ExitCode::Error);
     CHECK(contains(result.err, "could not write all data to export file"));
+}
+
+TEST_CASE("App: refuses to export onto the configuration file and leaves it untouched") {
+    const std::string settings = "interval.IMU = 10\n";
+    const TempFile config("sensorqc_app_export_cfg.cfg", settings);
+    const TempFile csv("sensorqc_app_export_cfg.csv",
+                       "stream_id,sequence,timestamp,v\n"
+                       "IMU,1,0,1.0\n");
+
+    const RunResult result =
+        runApp({"--config", config.path(), "--export", config.path(), csv.path()});
+    CHECK(result.code == ExitCode::Error);
+    CHECK(contains(result.err, "is also the configuration file"));
+
+    std::ifstream file(config.path());
+    const std::string after((std::istreambuf_iterator<char>(file)),
+                            std::istreambuf_iterator<char>());
+    CHECK(after == settings);
 }

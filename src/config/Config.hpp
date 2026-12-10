@@ -35,6 +35,7 @@ struct StreamConfig {
 
 struct Config {
     std::vector<std::string> inputFiles;
+    std::vector<std::string> configFiles;  // files read with --config
     std::map<std::string, StreamOverride, std::less<>> streams;
     double defaultGapFactor = kDefaultGapFactor;
     ColumnLayout columns;
