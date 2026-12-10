@@ -209,3 +209,28 @@ TEST_CASE("TextReportWriter: control characters from the data are shown, not exe
     CHECK(contains(text, "late\\x0drecord"));
     CHECK(contains(text, "bad\\x07name.csv:3"));
 }
+
+TEST_CASE("TextReportWriter: one record is written in the singular") {
+    QualityReport report;
+    report.streams.push_back(makeStream("IMU", 1, true));
+    CHECK(contains(render(report), "RESULT: no irregularities found | 1 record in 1 stream"));
+}
+
+TEST_CASE("TextReportWriter: summary columns stay aligned for long ids and huge numbers") {
+    QualityReport report;
+    StreamReport huge = makeStream("A_VERY_LONG_STREAM_NAME", 18446744073709551615ULL, true);
+    report.streams.push_back(huge);
+    report.streams.push_back(makeStream("IMU", 5, true));
+    const std::string text = render(report);
+
+    const auto lineOf = [&text](const std::string& start) {
+        const auto begin = text.find("\n  " + start);
+        return text.substr(begin + 1, text.find('\n', begin + 1) - begin - 1);
+    };
+    const std::string headerLine = lineOf("Stream");
+    const std::string hugeLine = lineOf("A_VERY_LONG_STREAM_NAME");
+    const std::string imuLine = lineOf("IMU ");
+    CHECK(headerLine.find("Status") == hugeLine.find("[+]"));
+    CHECK(hugeLine.find("[+]") == imuLine.find("[+]"));
+    CHECK(contains(hugeLine, "18446744073709551615"));
+}

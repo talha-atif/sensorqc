@@ -1,12 +1,14 @@
 #include "output/TextReportWriter.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <ostream>
 #include <sstream>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace sensorqc {
 
@@ -223,37 +225,52 @@ private:
         if (report.streams.empty()) {
             return;
         }
-        std::size_t idWidth = 6;
-        for (const StreamReport& stream : report.streams) {
-            idWidth = std::max(idWidth, printable(stream.streamId).size());
-        }
 
-        out_ << "  " << style_.paint("SUMMARY", Tone::Heading) << '\n';
-        const std::string header = padRight("Stream", idWidth) + "  Records  Interval  Missing" +
-                                   "  Inferred  Duplicates  Late  Status";
-        out_ << "  " << style_.paint(header, Tone::Muted) << '\n'
-             << "  " << style_.paint(style_.rule(header.size(), "─", '-'), Tone::Muted) << '\n';
-
+        // Column widths follow the content, so long stream ids or huge counts stay aligned
+        constexpr std::size_t kColumns = 7;
+        using Row = std::array<std::string, kColumns>;
+        const Row header{"Stream",   "Records",    "Interval", "Missing",
+                         "Inferred", "Duplicates", "Late"};
+        std::vector<Row> rows;
         for (const StreamReport& stream : report.streams) {
             const bool timed = stream.timingChecked();
             const std::uint64_t inferred = stream.sumOf(IssueType::InferredMissing);
-            const std::string interval =
-                timed ? std::to_string(*stream.config.expectedInterval) + " " + options_.timeUnit
-                      : "n/a";
-            const std::string inferredText =
-                !timed ? "n/a" : (inferred == 0 ? "0" : "~" + std::to_string(inferred));
             const std::size_t duplicates = stream.countOf(IssueType::DuplicateExact) +
                                            stream.countOf(IssueType::DuplicateConflict);
+            rows.push_back(Row{
+                printable(stream.streamId), std::to_string(stream.recordCount),
+                timed ? std::to_string(*stream.config.expectedInterval) + " " + options_.timeUnit
+                      : "n/a",
+                std::to_string(stream.sumOf(IssueType::MissingSequence)),
+                !timed ? "n/a" : (inferred == 0 ? "0" : "~" + std::to_string(inferred)),
+                std::to_string(duplicates), std::to_string(stream.countOf(IssueType::OutOfOrder))});
+        }
 
-            out_ << "  " << padRight(printable(stream.streamId), idWidth)
-                 << padLeft(std::to_string(stream.recordCount), 9) << padLeft(interval, 10)
-                 << padLeft(std::to_string(stream.sumOf(IssueType::MissingSequence)), 9)
-                 << padLeft(inferredText, 10) << padLeft(std::to_string(duplicates), 12)
-                 << padLeft(std::to_string(stream.countOf(IssueType::OutOfOrder)), 6) << "  "
-                 << style_.mark(stream.issues.empty() ? Tone::Good : Tone::Bad) << ' '
-                 << style_.paint(streamStatus(stream),
-                                 stream.issues.empty() ? Tone::Good : Tone::Bad)
-                 << '\n';
+        std::array<std::size_t, kColumns> widths{};
+        for (std::size_t c = 0; c < kColumns; ++c) {
+            widths[c] = header[c].size();
+            for (const Row& row : rows) {
+                widths[c] = std::max(widths[c], row[c].size());
+            }
+        }
+        const auto formatRow = [&widths](const Row& row) {
+            std::string line = padRight(row[0], widths[0]);  // stream id: left-aligned
+            for (std::size_t c = 1; c < kColumns; ++c) {
+                line += "  " + padLeft(row[c], widths[c]);
+            }
+            return line + "  ";
+        };
+
+        const std::string headerLine = formatRow(header) + "Status";
+        out_ << "  " << style_.paint("SUMMARY", Tone::Heading) << '\n'
+             << "  " << style_.paint(headerLine, Tone::Muted) << '\n'
+             << "  " << style_.paint(style_.rule(headerLine.size(), "─", '-'), Tone::Muted) << '\n';
+
+        for (std::size_t r = 0; r < rows.size(); ++r) {
+            const StreamReport& stream = report.streams[r];
+            const Tone tone = stream.issues.empty() ? Tone::Good : Tone::Bad;
+            out_ << "  " << formatRow(rows[r]) << style_.mark(tone) << ' '
+                 << style_.paint(streamStatus(stream), tone) << '\n';
         }
         out_ << "  "
              << style_.paint("Missing  = confirmed by sequence numbers   Late = out of order",
@@ -365,7 +382,7 @@ private:
         if (!report.hasIssues()) {
             out_ << style_.mark(Tone::Good) << ' '
                  << style_.paint("RESULT: no irregularities found", Tone::Good) << style_.dot()
-                 << report.totalRecords() << " records in "
+                 << plural(report.totalRecords(), "record") << " in "
                  << plural(report.streams.size(), "stream") << '\n';
             return;
         }
