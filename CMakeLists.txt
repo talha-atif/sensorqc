@@ -21,6 +21,8 @@ add_library(sensorqc_core
     src/Config.cpp
     src/CsvLineSplitter.cpp
     src/CsvParser.cpp
+    src/QualityReport.cpp
+    src/QualityChecker.cpp
     src/checks/SortedView.cpp
     src/checks/SequenceGapCheck.cpp
     src/checks/DuplicateCheck.cpp
