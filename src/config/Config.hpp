@@ -11,6 +11,8 @@
 namespace sensorqc {
 
 inline constexpr double kDefaultGapFactor = 1.5;
+inline constexpr double kMinGapFactor = 1.0;
+inline constexpr double kMaxGapFactor = 1000.0;
 
 struct ColumnLayout {
     std::string streamColumn = "stream_id";

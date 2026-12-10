@@ -36,7 +36,11 @@ void require(bool condition, const std::string& message) {
 }  // namespace
 
 void Config::validate() const {
-    require(defaultGapFactor >= 1.0, "gap factor must be at least 1.0");
+    // < 1 flags every normal sample; huge factors make the threshold infinite
+    const auto validFactor = [](double factor) {
+        return factor >= kMinGapFactor && factor <= kMaxGapFactor;
+    };
+    require(validFactor(defaultGapFactor), "gap factor must be between 1 and 1000");
 
     for (const auto& [id, override] : streams) {
         if (override.expectedInterval) {
@@ -44,8 +48,8 @@ void Config::validate() const {
                     "sampling interval of stream '" + id + "' must be greater than 0");
         }
         if (override.gapFactor) {
-            require(*override.gapFactor >= 1.0,
-                    "gap factor of stream '" + id + "' must be at least 1.0");
+            require(validFactor(*override.gapFactor),
+                    "gap factor of stream '" + id + "' must be between 1 and 1000");
         }
     }
 

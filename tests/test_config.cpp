@@ -90,3 +90,17 @@ TEST_CASE("Errors: ConfigError can be caught as std::runtime_error") {
     bad.defaultGapFactor = 0.0;
     CHECK_THROWS(bad.validate(), std::runtime_error);
 }
+TEST_CASE("Config: rejects a gap factor above 1000 (global and per stream)") {
+    Config global;
+    global.defaultGapFactor = 1e308;
+    CHECK_THROWS(global.validate(), ConfigError);
+
+    Config perStream;
+    perStream.streams["IMU"] = StreamOverride{10, 1000.5};
+    CHECK_THROWS(perStream.validate(), ConfigError);
+
+    Config limits;
+    limits.defaultGapFactor = 1000.0;
+    limits.streams["IMU"] = StreamOverride{10, 1.0};
+    CHECK_NOTHROW(limits.validate());
+}
