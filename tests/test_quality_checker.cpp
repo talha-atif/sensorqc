@@ -197,3 +197,18 @@ TEST_CASE("QualityChecker: settings that match the data produce no warning") {
     const QualityChecker checker(sensorqc::makeDefaultChecks());
     CHECK(checker.analyze(makeStreams(), makeConfig()).warnings.empty());
 }
+
+TEST_CASE("QualityChecker: the stream list in a warning is shortened for many streams") {
+    StreamSet streams;
+    for (int i = 0; i < 25; ++i) {
+        streams.add(makeRecord("S" + std::to_string(100 + i), 1, 0));
+    }
+    Config config;
+    config.streams["GPS"] = StreamOverride{10, std::nullopt};
+
+    const QualityChecker checker(sensorqc::makeDefaultChecks());
+    const QualityReport report = checker.analyze(streams, config);
+    CHECK(report.warnings.size() == 1);
+    CHECK(anyWarningContains(report, "streams: S100, S101,", "S109 and 15 more)"));
+    CHECK(!anyWarningContains(report, "S110", "S110"));
+}

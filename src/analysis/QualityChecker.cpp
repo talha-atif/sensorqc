@@ -26,13 +26,21 @@ std::string toLower(std::string_view text) {
 }
 
 std::string unknownStreamWarning(const std::string& id, const StreamSet& streams) {
+    constexpr std::size_t kMaxListed = 10;  // keeps the line readable with thousands of streams
     std::string known;
+    std::size_t listed = 0;
     std::string suggestion;
     for (const auto& [name, stream] : streams) {
-        known += (known.empty() ? "" : ", ") + name;
+        if (listed < kMaxListed) {
+            known += (known.empty() ? "" : ", ") + name;
+            ++listed;
+        }
         if (suggestion.empty() && toLower(name) == toLower(id)) {
             suggestion = name;
         }
+    }
+    if (streams.size() > listed) {
+        known += " and " + std::to_string(streams.size() - listed) + " more";
     }
 
     std::string warning =
