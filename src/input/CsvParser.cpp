@@ -15,15 +15,6 @@
 
 namespace sensorqc {
 
-namespace {
-
-bool isBlankOrComment(std::string_view line) noexcept {
-    const std::string_view content = trimWhitespace(line);
-    return content.empty() || content.front() == '#';
-}
-
-}  // namespace
-
 CsvParser::CsvParser(ColumnLayout layout)
     : layout_(std::move(layout)), splitter_(layout_.delimiter) {}
 
@@ -53,7 +44,10 @@ ParseResult CsvParser::parse(std::istream& in, const std::string& sourceName) co
         if (lineNumber == 1) {
             view = stripUtf8Bom(view);
         }
-        if (isBlankOrComment(view)) {
+        // '#' comments are only allowed above the header. Below it, such a row is data (e.g. a
+        // stream id starting with '#') and must not disappear silently.
+        const std::string_view content = trimWhitespace(view);
+        if (content.empty() || (!header && content.front() == '#')) {
             continue;
         }
         if (!header) {

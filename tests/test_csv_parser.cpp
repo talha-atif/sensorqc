@@ -75,7 +75,7 @@ TEST_CASE("Parser: skips blank and comment lines, handles CRLF, keeps physical l
         "stream_id,sequence,timestamp,v\r\n"
         "IMU,1,0,1.0\r\n"
         "\n"
-        "# a note\n"
+        "   \t\n"
         "IMU,2,10,2.0\r\n");
     CHECK(result.malformed.empty());
     CHECK(result.records.size() == 2);
@@ -163,7 +163,7 @@ TEST_CASE("Parser: a file that cannot be opened throws InputError") {
 
 TEST_CASE("Parser: a header without any data rows makes the file unusable") {
     CHECK_THROWS(parseText("stream_id,sequence,timestamp,v\n"), InputError);
-    CHECK_THROWS(parseText("stream_id,sequence,timestamp,v\n\n# only a comment\n"), InputError);
+    CHECK_THROWS(parseText("stream_id,sequence,timestamp,v\n\n   \n"), InputError);
 }
 
 TEST_CASE("Parser: a file with only malformed rows is NOT empty: the rows are reported") {
@@ -175,4 +175,20 @@ TEST_CASE("Parser: a file with only malformed rows is NOT empty: the rows are re
 TEST_CASE("Parser: CR-only (classic Mac) line endings are rejected, not read as one line") {
     CHECK_THROWS(parseText("stream_id,sequence,timestamp,v\rIMU,1,0,1.0\rIMU,2,10,1.0\r"),
                  InputError);
+}
+
+TEST_CASE("Parser: below the header a '#' row is data, never a silently skipped comment") {
+    const ParseResult result = parseText(
+        "# comment above the header\n"
+        "stream_id,sequence,timestamp,v\n"
+        "#IMU,1,0,1.0\n"
+        "# a note\n");
+    CHECK(result.records.size() == 1);
+    if (!result.records.empty()) {
+        CHECK(result.records[0].streamId == "#IMU");
+    }
+    CHECK(result.malformed.size() == 1);  // the note is reported, not dropped
+    if (!result.malformed.empty()) {
+        CHECK(result.malformed[0].location.line == 4);
+    }
 }
