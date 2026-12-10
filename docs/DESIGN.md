@@ -237,6 +237,9 @@ private:
 - The command-line options map onto config keys: `--interval S=N` → `interval.S`, `--gap-factor F` → `gap_factor`, and `--set KEY=VALUE` gives access to every key. Only `--export`, `--verbose`, `--no-color` and `--help` are CLI-only.
 - Parsing ("is it a number?") and range checks ("is it allowed?") are separate. The range rules live only in `Config::validate()`, which `CliParser::parse` always calls before returning.
 - Error messages are layered: `applyConfigSetting` gives the reason, and the file parser adds `file:line:`.
+- `--help`/`-h` is checked before anything else, so it works even with a broken command line or config file.
+- An option value starting with `-` (except a negative number) is rejected, so `--export -v` does not create a file named `-v`.
+- A config file may start with a UTF-8 byte order mark. A directory given as `--config` is rejected.
 
 **CLI**
 
@@ -305,7 +308,8 @@ private:
 Rules:
 - **Header:** the first line that is not blank and not a comment. It must contain each of the three key columns (by their configured names) **exactly once**, in any order. Every other column is a measurement value. A missing or repeated key column, or a file with no header, throws `InputError`, because the whole file is unusable.
 - **Skipped lines:** blank lines and lines starting with `#` (comment lines let the sample datasets document their expected issues). Line numbers in reports are always the *physical* line numbers.
-- **Robustness:** a UTF-8 byte-order mark before the header is removed (Excel writes one). Windows line endings (CRLF) work because the splitter trims `\r`.
+- **Robustness:** a UTF-8 byte-order mark before the header is removed (`stripUtf8Bom`, shared with the config parser). Windows line endings (CRLF) work because the splitter trims `\r`. A header line that still contains a `\r` means classic-Mac CR-only line endings, which would turn the whole file into one line; it throws `InputError`.
+- **Empty recordings:** a header with no data rows throws `InputError` ("has a header but no data rows"), so an empty file is never reported as clean. A file whose rows are all malformed is not empty: the rows are reported. A directory given as input is rejected before opening.
 - **Rows:** each data row needs the key columns plus **at least 1** value. A row may have more values than the header names, so mixed-stream files with different value counts work under one header (decision 8). Values are kept in file order. Their names are not stored, because no check needs them.
 - **Strict numbers:** all numbers are parsed by the shared header-only template `parseNumber<T>` (`common/NumberParsing.hpp`, also used by the config parsers), which wraps `std::from_chars`. It is locale-independent, does not throw or allocate, and the **whole** field must be consumed (`"12abc"` is rejected). Sequence numbers are `uint64` (negative values and overflow are rejected), timestamps are `int64`, and values are finite `double`s (`nan`/`inf` are rejected, which also keeps `sameContentAs` correct).
 - **Bad rows:** a single bad row (too few fields, empty stream id, invalid number, no values) becomes a `MalformedRow` issue with file, line and a reason. The row is skipped and parsing continues. Data errors are values, never exceptions.
@@ -351,7 +355,7 @@ Concrete checks are `final` and mark their overrides `override`. A check that do
 | `SequenceGapCheck` (`sequence-gaps`) | On `uniqueSortedBySequence`: each hole `before+1 … after−1` becomes **one range issue** (`count` = size). `timestamp` = the last record before the gap, `location` = the first record after it. A late record fills its hole (decision 4). Records missing before the first or after the last received record cannot be detected. O(n log n) | `MissingSequence` |
 | `DuplicateCheck` (`duplicates`) | One pass in arrival order with `unordered_map<seq, const Record*>` (first occurrence, via `try_emplace`). Every repeat is compared with the **first** occurrence: `DuplicateExact` if `sameContentAs`, otherwise `DuplicateConflict` (the detail names the differing timestamp, or "different measurement values"). The issue points at the repeat, and the detail names the original `file:line`. O(n) | `DuplicateExact`, `DuplicateConflict` |
 | `OutOfOrderCheck` (`out-of-order`) | One pass in arrival order with a seen-set and a pointer to the highest record so far. Already-seen sequence → skipped (it is a duplicate, decision 9). `sequence < highest` → `OutOfOrder` (the detail names the higher record). A late record never becomes the new maximum. O(n) | `OutOfOrder` |
-| `TimingGapCheck` (`timing`) | Skipped if there is no (positive) interval (decision 7). On `uniqueSortedBySequence`, for each neighbour pair a → b: `Δt = b.ts − a.ts`, `Δseq = b.seq − a.seq`, `T = gapFactor × interval`. **Δt ≤ 0** → `TimestampRegression`. **Δt > T × Δseq** → `InferredMissing`, with estimate `max(1, round(Δt / interval) − Δseq)`. Otherwise **Δt > T** → `TimingGap` (explained by the confirmed missing records, `count = Δseq − 1`). The issue covers `sequenceFrom = a.seq` to `sequenceTo = b.seq`. O(n log n) | `InferredMissing`, `TimingGap`, `TimestampRegression` |
+| `TimingGapCheck` (`timing`) | Skipped if there is no (positive) interval (decision 7). On `uniqueSortedBySequence`, for each neighbour pair a → b: `Δt = b.ts − a.ts`, `Δseq = b.seq − a.seq`, `T = gapFactor × interval`. **b.ts ≤ a.ts** → `TimestampRegression` (decided by comparison, before any subtraction). Otherwise Δt is computed in `uint64_t`, which cannot overflow even for timestamps at the int64 limits. **Δt > T × Δseq** → `InferredMissing`, with estimate `max(1, round(Δt / interval) − Δseq)`, computed in `double` and clamped to the `uint64` range. Otherwise **Δt > T** → `TimingGap` (explained by the confirmed missing records, `count = Δseq − 1`). The issue covers `sequenceFrom = a.seq` to `sequenceTo = b.seq`. O(n log n) | `InferredMissing`, `TimingGap`, `TimestampRegression` |
 
 **Why sort by sequence for timing?** If a record arrives late, comparing timestamps in arrival order would give a false negative Δt and then a false large gap. Sorting by sequence measures the real sampling timeline. Out-of-order arrival is already reported by `OutOfOrderCheck`, so nothing is lost. For a conflicting duplicate, only the first arrival's timestamp is used.
 
@@ -389,6 +393,7 @@ private:
 - The checks are passed in through the constructor (**Dependency Injection**). Tests use a `FakeCheck` test double, and adding a check means changing only `makeDefaultChecks()`. That factory is the only code that includes the concrete check headers.
 - For each stream (in id order): resolve `config.forStream(id)`, run every check, then `stable_sort` the issues by `(sequenceFrom, type)` for deterministic output.
 - `analyze` leaves `fileIssues` and `inputFiles` empty. The caller (`App`) owns parsing and fills them in.
+- `analyze` adds a **warning** to `QualityReport::warnings` for every configured stream that does not occur in the data, with a case-insensitive "did you mean" hint or the list of existing streams. Warnings are shown in the report but do not change the exit code.
 
 ---
 
@@ -447,7 +452,7 @@ Storing the resolved `StreamConfig` in the report means the report shows exactly
 
 Implementation: an internal `ReportPrinter` has one method per section. An internal `Style` class makes **every visual decision** (colour codes, symbols, rules). The printer only states the meaning of a line (`Tone`: Good / Info / Warn / Bad / Muted). Finding severity: ✘ Bad = data lost or wrong (missing, conflicting duplicate, regression, malformed); ▲ Warn = suspicious or estimated (inferred, exact duplicate, out of order); • Info = explained timing gap.
 
-**Plain vs. styled:** `styled` (ANSI colours plus Unicode ✔ ▲ ✘ ━) is enabled only when `stdout` is an interactive terminal (`common/Terminal.hpp`: `isatty`, `NO_COLOR` not set, `TERM` not `dumb`; always plain on Windows) and `--no-color` is not given. Otherwise the output is pure ASCII (`[+] [~] [x] [i]`, `|`, `=`), so files, pipes and tests get clean text. A unit test enforces that plain output is ASCII only. Padding is written by hand (no `std::setw`), so the caller's stream flags are never changed.
+**Plain vs. styled:** `styled` (ANSI colours plus Unicode ✔ ▲ ✘ ━) is enabled only when `stdout` is an interactive terminal (`common/Terminal.hpp`: `isatty`, `NO_COLOR` not set, `TERM` not `dumb`; always plain on Windows) and `--no-color` is not given. Otherwise the output is pure ASCII (`[+] [~] [x] [i]`, `|`, `=`), so files, pipes and tests get clean text. A unit test enforces that plain output is ASCII only. Padding is written by hand (no `std::setw`), so the caller's stream flags are never changed. Text that comes from the data (stream ids, file names, details, warnings) passes through `printable()`, which shows control characters as `\x1b` etc., so a crafted file cannot send escape sequences to the terminal. The summary table's column widths follow the content.
 
 **CSV export** (`CsvIssueWriter`): one row per issue, then the malformed rows. `type` uses the stable machine names from `toString(IssueType)`. Malformed rows leave the sequence cells empty instead of writing a misleading `0`. Text fields are quoted per RFC 4180 (the details contain commas).
 
@@ -474,12 +479,12 @@ int main(int argc, char* argv[])
 }
 ```
 
-`App::run`: parse the command line → `--help` prints the version and usage → otherwise parse every input file into one `StreamSet`, run the `QualityChecker`, add the malformed rows and the input files, write the text report to `out`, write the optional CSV export, and return `IssuesFound` or `Clean`. Because output goes to the given streams, the whole program is tested in memory (`tests/test_app.cpp`).
+`App::run`: parse the command line → `--help` prints the version and usage → refuse an `--export` path that is the same file as an input (`std::filesystem::equivalent`, so every spelling and symlinks are caught) → otherwise parse every input file into one `StreamSet`, run the `QualityChecker`, add the malformed rows and the input files, write the text report to `out`, write the optional CSV export, and return `IssuesFound` or `Clean`. Because output goes to the given streams, the whole program is tested in memory (`tests/test_app.cpp`).
 
 | Situation | Mechanism | Exit code |
 |---|---|---|
-| Bad CLI or config | `ConfigError`. Message plus usage on `err` | 2 |
-| Export file cannot be written | `OutputError`. Message on `err` (the report was already printed) | 2 |
+| Bad CLI or config, or `--export` onto an input file | `ConfigError`. Message plus usage on `err` | 2 |
+| Export file cannot be opened or fully written (checked after `flush`, e.g. disk full) | `OutputError`. Message on `err` (the report was already printed) | 2 |
 | Input file cannot be opened, or header unusable | `InputError`. Message on `err` | 2 |
 | Bad data row | **Not an exception.** It becomes a `MalformedRow` issue | 1 |
 | Invariant violation (e.g. record added to the wrong `Stream`) | `std::invalid_argument`. Caught as `std::exception`, reported as "internal error" | 2 |
@@ -541,7 +546,7 @@ The core is built as a **library** so the tests link against exactly the code th
 - `TEST_CASE("name") { ... }` registers itself through a static `Registrar`. The registry is a function-local static, which avoids the static-initialisation-order fiasco. Unique names come from a two-level `TH_CONCAT` with `__LINE__`.
 - `CHECK(expr)` records the failure with file and line, and the test continues. `CHECK_THROWS(expr, Type)` and `CHECK_NOTHROW(expr)` are also provided.
 - The runner prints `[ PASS ]`/`[ FAIL ]` per test and `N/M tests passed`, catches unexpected exceptions, and returns non-zero on failure (needed by CTest).
-- 126 test cases: unit tests for every class, plus end-to-end tests that assert the exact findings per stream on all three datasets.
+- 145 test cases: unit tests for every class, plus end-to-end tests that assert the exact findings per stream on all three datasets.
 
 ---
 
@@ -599,6 +604,8 @@ Each step was one small commit that built with zero warnings and passed all test
 - `InferredMissing` counts are estimates (rounded), not exact numbers.
 - Config files do not support a `#` comment after a value on the same line.
 - Colours and Unicode symbols only on Unix-like terminals. Windows always gets plain ASCII.
+- Stream ids and column names are case-sensitive (settings for unknown streams produce a warning). All files of one run share one column layout.
+- Timing is judged per step, so strong jitter can exceed the gap threshold. A single timestamp spike is reported as an inferred gap plus a regression; a sequence jump without elapsed time is still "confirmed missing"; a wrong interval is not detected; the number of values per stream is not checked for consistency; a stuck sensor is not detected.
 
 ---
 
@@ -624,3 +631,4 @@ Each step was one small commit that built with zero warnings and passed all test
 | Optional extension | `CsvIssueWriter` with RFC 4180 quoting | The brief's optional CSV export |
 | Layout | `src/` grouped into `common/`, `domain/`, `config/`, `input/`, `checks/`, `analysis/`, `output/` | The folder structure mirrors the architecture |
 | Report | Summary table, grouped checks, severity symbols, colours only in a real terminal (`Terminal.hpp`), `TextReportOptions` | Faster to understand, while files and pipes stay plain text |
+| Robustness (after a test and review pass) | `--export` onto an input file refused. Empty recordings and CR-only line endings rejected instead of reported clean. Timing check compares before subtracting (no int64 overflow). Warnings for settings of unknown streams. Directories rejected as input or config. Control characters escaped in the report. Option values may not look like options. `--help` checked first. BOM allowed in config files. Export write errors detected. Singular "1 record". Summary columns sized to their content | Found by testing about 100 hostile inputs, with AddressSanitizer and UndefinedBehaviorSanitizer |

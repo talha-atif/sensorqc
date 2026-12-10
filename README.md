@@ -59,7 +59,7 @@ zero warnings, all tests pass, and both builds produce identical reports.
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build
-ctest --test-dir build --output-on-failure        # 126 unit and end-to-end tests
+ctest --test-dir build --output-on-failure        # 145 unit and end-to-end tests
 ```
 
 Run it on the sample datasets (the intervals come from `data/sensorqc.cfg`):
@@ -93,7 +93,10 @@ sensorqc [options] <file.csv> [more.csv ...]
 ```
 
 The CSV files are the only required arguments. Options can appear anywhere on the line, before
-or after the files. `./build/sensorqc --help` prints a short version of this guide.
+or after the files. `./build/sensorqc --help` prints a short version of this guide, even if
+the rest of the command line contains mistakes. An option's value may not start with `-`
+(except a negative number), so a forgotten value such as `--export -v` is reported instead of
+creating a file named `-v`.
 
 ### Checking files
 
@@ -119,6 +122,9 @@ timestamps. Repeat the option once per stream.
 ```
 The stream header then shows the settings used: `expected every 10 ms | gap if > 15 ms`.
 A stream that is not given an interval is still checked, but without timing.
+Stream names are case-sensitive. If a name does not match any stream in the data (a typo, or
+`imu` instead of `IMU`), the report shows a **WARNINGS** section such as
+`settings for stream 'imu' are not used: the data has no such stream (did you mean 'IMU'?)`.
 
 ### `--gap-factor F`: how large a time step must be to count as a gap
 A step counts as a gap when it is larger than **F × interval** (default 1.5). Raise it for
@@ -177,7 +183,10 @@ IMU,inferred_missing,14,15,130,3,data/02_missing.csv,29,time gap 40 between sequ
 ```
 `type` is one of `missing_sequence`, `inferred_missing`, `timing_gap`, `duplicate_exact`,
 `duplicate_conflict`, `out_of_order`, `timestamp_regression`, `malformed_row`.
-The file is overwritten if it exists.
+An existing export file is overwritten, but never an input file: `--export data.csv data.csv`
+(under any spelling of the path) is refused with exit code 2 before anything is read.
+If the export cannot be written completely, e.g. because the disk is full, the run ends with
+exit code 2.
 
 ### `--no-color`: plain text in a terminal
 In a terminal the report uses colours and symbols (✔ ▲ ✘). `--no-color` switches to plain ASCII,
@@ -241,8 +250,11 @@ IMU,2,10,0.011,0.003,9.833,0.039,0.038,-0.008
 - **Accepted formats:** a UTF-8 byte-order mark and Windows line endings (CRLF).
 - **Bad rows:** a row with too few fields, an empty stream id or an invalid number is
   reported as a *malformed row* with file and line. It is skipped and processing continues.
-  A file without a usable header (for example a key column missing or repeated) is rejected
-  with exit code 2.
+  A file without a usable header (for example a key column missing or repeated), a file with a
+  header but **no data rows**, a file with classic-Mac (CR-only) line endings and a directory
+  are rejected with exit code 2. An empty recording is never reported as "no irregularities".
+- **Control characters** in the data (e.g. an escape sequence in a stream id) are shown as
+  `\x1b` in the report instead of being sent to the terminal.
 
 ---
 
@@ -394,7 +406,7 @@ Each dataset documents its planted problems and the expected result in its `#` h
 | `data/03_duplicates_out_of_order.csv` | Exact and conflicting duplicates, late records | IMU: 1 exact, 1 conflicting, 2 out of order; ACOUSTIC: 1 exact, 1 out of order; exit code 1 |
 | `data/sensorqc.cfg` | Intervals for the sample streams | |
 
-**Tests** (`tests/`, 126 test cases, run with `ctest`):
+**Tests** (`tests/`, 145 test cases, run with `ctest`):
 - **Unit tests** cover every class: parser edge cases, each check, the configuration, and the report writers.
 - **End-to-end tests** (`tests/test_datasets.cpp`) run the real pipeline on the three datasets
   and assert the **exact** counts per stream and the exit code. This demonstrates that
@@ -429,6 +441,16 @@ Each dataset documents its planted problems and the expected result in its `#` h
   1 million IMU rows (47 MB) is checked in about 0.7 s using about 300 MB of RAM. True streaming
   would be future work.
 - **Colours and Unicode only on Unix-like terminals.** On Windows the report is always plain ASCII.
+- **Case-sensitive names and one layout per run.** Stream ids and column names must match exactly
+  (a warning points out settings for streams that do not exist), and all files of one run use
+  the same column layout.
+- **Timing is judged step by step.** Strong jitter (e.g. ±3 ms at a 10 ms interval) can exceed the
+  gap threshold and be reported as inferred missing data; raise `--gap-factor` for such sensors.
+- **Some patterns are not recognised as such:** one wrong timestamp (a spike) shows up as a large
+  inferred gap plus a regression; a sequence jump without matching elapsed time is still reported
+  as confirmed missing; a wrongly configured interval produces many inferred gaps instead of a
+  hint; a different number of values within one stream is not flagged; a stuck sensor (constant
+  values) is not detected, because values are not interpreted.
 
 ## 10. Possible next steps
 
