@@ -2,6 +2,7 @@
 
 #include <cmath>
 #include <cstdint>
+#include <filesystem>
 #include <fstream>
 #include <istream>
 
@@ -115,6 +116,11 @@ void ConfigFileParser::parseInto(std::istream& in, const std::string& sourceName
 }
 
 void ConfigFileParser::parseFileInto(const std::string& path, Config& config) const {
+    // Without this check a directory reads as an empty file and is silently accepted
+    std::error_code error;
+    if (std::filesystem::is_directory(path, error)) {
+        throw ConfigError("configuration file '" + path + "' is a directory");
+    }
     std::ifstream in(path);
     if (!in) {
         throw ConfigError("cannot open configuration file '" + path + "'");

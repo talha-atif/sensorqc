@@ -161,3 +161,18 @@ TEST_CASE("App: a recording without data rows is an error, not 'no irregularitie
     CHECK(contains(result.err, "has a header but no data rows"));
     CHECK(!contains(result.out, "no irregularities found"));
 }
+
+TEST_CASE("App: a directory is rejected as input file and as config file") {
+    const std::string directory = std::filesystem::temp_directory_path().string();
+    const TempFile csv("sensorqc_app_dir_check.csv",
+                       "stream_id,sequence,timestamp,v\n"
+                       "IMU,1,0,1.0\n");
+
+    const RunResult input = runApp({directory});
+    CHECK(input.code == ExitCode::Error);
+    CHECK(contains(input.err, "is a directory, not a CSV file"));
+
+    const RunResult config = runApp({"--config", directory, csv.path()});
+    CHECK(config.code == ExitCode::Error);
+    CHECK(contains(config.err, "is a directory"));
+}

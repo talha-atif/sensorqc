@@ -4,6 +4,7 @@
 #include <charconv>
 #include <cmath>
 #include <cstdint>
+#include <filesystem>
 #include <fstream>
 #include <istream>
 #include <system_error>
@@ -35,6 +36,11 @@ CsvParser::CsvParser(ColumnLayout layout)
     : layout_(std::move(layout)), splitter_(layout_.delimiter) {}
 
 ParseResult CsvParser::parseFile(const std::string& path) const {
+    // On Linux a directory can be "opened" and reads as empty, which would give a misleading error
+    std::error_code error;
+    if (std::filesystem::is_directory(path, error)) {
+        throw InputError("'" + path + "' is a directory, not a CSV file");
+    }
     std::ifstream in(path);
     if (!in) {
         throw InputError("cannot open input file '" + path + "'");
