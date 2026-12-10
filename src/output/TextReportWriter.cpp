@@ -366,12 +366,25 @@ private:
         if (report.fileIssues.empty()) {
             return;
         }
-        // Always listed, even without --verbose: they tell the user exactly what to fix.
+        // The first rows are always shown (they tell the user what to fix); a broken file with
+        // a million bad rows must not turn the report into a million lines without --verbose
+        constexpr std::size_t kMaxListed = 20;
+        const std::size_t total = report.fileIssues.size();
+        const std::size_t shown = options_.verbose ? total : std::min(total, kMaxListed);
+
         out_ << "  " << style_.paint("MALFORMED ROWS (skipped)", Tone::Heading) << '\n';
-        for (const Issue& issue : report.fileIssues) {
+        for (std::size_t i = 0; i < shown; ++i) {
+            const Issue& issue = report.fileIssues[i];
             out_ << "    " << style_.mark(Tone::Bad) << ' '
                  << style_.paint(describeLocation(issue.location), Tone::Muted) << "  "
                  << printable(issue.detail) << '\n';
+        }
+        if (shown < total) {
+            out_ << "    "
+                 << style_.paint("... and " + std::to_string(total - shown) +
+                                     " more (use --verbose or --export to see all)",
+                                 Tone::Muted)
+                 << '\n';
         }
         out_ << '\n';
     }

@@ -234,3 +234,25 @@ TEST_CASE("TextReportWriter: summary columns stay aligned for long ids and huge 
     CHECK(hugeLine.find("[+]") == imuLine.find("[+]"));
     CHECK(contains(hugeLine, "18446744073709551615"));
 }
+
+TEST_CASE("TextReportWriter: long malformed-row lists are shortened unless verbose") {
+    QualityReport report;
+    report.streams.push_back(makeStream("IMU", 3, true));
+    for (std::size_t line = 2; line < 27; ++line) {  // 25 malformed rows
+        Issue malformed;
+        malformed.type = IssueType::MalformedRow;
+        malformed.location = {"data.csv", line};
+        malformed.detail = "invalid timestamp 'x'";
+        report.fileIssues.push_back(malformed);
+    }
+
+    const std::string quiet = render(report, false);
+    CHECK(contains(quiet, "data.csv:21  "));   // the 20th row is shown
+    CHECK(!contains(quiet, "data.csv:22  "));  // the 21st is not
+    CHECK(contains(quiet, "... and 5 more (use --verbose or --export to see all)"));
+    CHECK(contains(quiet, "RESULT: 25 malformed rows"));
+
+    const std::string verbose = render(report, true);
+    CHECK(contains(verbose, "data.csv:26  "));
+    CHECK(!contains(verbose, "... and"));
+}
