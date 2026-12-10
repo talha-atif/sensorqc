@@ -1,0 +1,89 @@
+#include "checks/TimingGapCheck.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <string>
+
+#include "checks/SortedView.hpp"
+
+namespace sensorqc {
+
+namespace {
+
+Issue makeIssue(IssueType type, const std::string& streamId, const Record& before,
+                const Record& after) {
+    Issue issue;
+    issue.type = type;
+    issue.streamId = streamId;
+    issue.sequenceFrom = before.sequence;
+    issue.sequenceTo = after.sequence;
+    issue.timestamp = before.timestamp;
+    issue.location = after.origin;
+    return issue;
+}
+
+std::string describeGap(const Record& before, const Record& after, std::int64_t dt,
+                        std::int64_t interval) {
+    return "time gap " + std::to_string(dt) + " between sequence " +
+           std::to_string(before.sequence) + " and " + std::to_string(after.sequence) +
+           " (expected " + std::to_string(interval) + " per record)";
+}
+
+}  // namespace
+
+void TimingGapCheck::run(const Stream& stream, const StreamConfig& config,
+                         std::vector<Issue>& out) const {
+    if (!config.expectedInterval || *config.expectedInterval <= 0) {
+        return;  // no (valid) interval: timing cannot be judged for this stream
+    }
+    const std::int64_t interval = *config.expectedInterval;
+    const double intervalD = static_cast<double>(interval);
+    const double singleThreshold = config.gapFactor * intervalD;
+
+    const std::vector<const Record*> sorted = uniqueSortedBySequence(stream);
+
+    for (std::size_t i = 1; i < sorted.size(); ++i) {
+        const Record& before = *sorted[i - 1];
+        const Record& after = *sorted[i];
+        const std::int64_t dt = after.timestamp - before.timestamp;
+        const std::uint64_t dseq = after.sequence - before.sequence;  // >= 1 (sorted, unique)
+        const double dtD = static_cast<double>(dt);
+
+        if (dt <= 0) {
+            Issue issue = makeIssue(IssueType::TimestampRegression, stream.id(), before, after);
+            issue.detail = "sequence " + std::to_string(after.sequence) + " has timestamp " +
+                           std::to_string(after.timestamp) + ", not after sequence " +
+                           std::to_string(before.sequence) + " (timestamp " +
+                           std::to_string(before.timestamp) + ")";
+            out.push_back(std::move(issue));
+            continue;
+        }
+
+        if (dtD <= singleThreshold) {
+            continue;
+        }
+
+        const double explainedThreshold = singleThreshold * static_cast<double>(dseq);
+        if (dtD > explainedThreshold) {
+            const long long samplesInGap = std::llround(dtD / intervalD);
+            const long long unexplained = samplesInGap - static_cast<long long>(dseq);
+            Issue issue = makeIssue(IssueType::InferredMissing, stream.id(), before, after);
+            issue.count = static_cast<std::uint64_t>(std::max(1LL, unexplained));
+            issue.detail =
+                describeGap(before, after, dt, interval) + ": about " +
+                std::to_string(issue.count) + " record(s) missing" +
+                (dseq > 1 ? " beyond the " + std::to_string(dseq - 1) + " confirmed by sequence"
+                          : " although the sequence is contiguous");
+            out.push_back(std::move(issue));
+        } else {
+            Issue issue = makeIssue(IssueType::TimingGap, stream.id(), before, after);
+            issue.count = dseq - 1;
+            issue.detail = describeGap(before, after, dt, interval) + ", explained by " +
+                           std::to_string(dseq - 1) + " missing sequence number(s)";
+            out.push_back(std::move(issue));
+        }
+    }
+}
+
+}  // namespace sensorqc
