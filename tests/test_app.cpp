@@ -1,5 +1,6 @@
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -131,4 +132,24 @@ TEST_CASE("App: an export file that cannot be written exits with Error") {
     const RunResult result = runApp({"--export", "no/such/dir/out.csv", csv.path()});
     CHECK(result.code == ExitCode::Error);
     CHECK(contains(result.err, "cannot write export file"));
+}
+
+TEST_CASE("App: refuses to export onto an input file and leaves it untouched") {
+    const std::string content =
+        "stream_id,sequence,timestamp,v\n"
+        "IMU,1,0,1.0\n"
+        "IMU,3,20,1.0\n";
+    const TempFile csv("sensorqc_app_export_self.csv", content);
+
+    const auto path = std::filesystem::path(csv.path());
+    const std::string otherSpelling = (path.parent_path() / "." / path.filename()).string();
+
+    const RunResult result = runApp({"--export", otherSpelling, csv.path()});
+    CHECK(result.code == ExitCode::Error);
+    CHECK(contains(result.err, "is also an input file"));
+
+    std::ifstream file(csv.path());
+    const std::string after((std::istreambuf_iterator<char>(file)),
+                            std::istreambuf_iterator<char>());
+    CHECK(after == content);
 }

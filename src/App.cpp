@@ -1,6 +1,7 @@
 #include "App.hpp"
 
 #include <exception>
+#include <filesystem>
 #include <fstream>
 #include <ostream>
 #include <utility>
@@ -39,6 +40,20 @@ QualityReport analyzeFiles(const Config& config) {
     return report;
 }
 
+void ensureExportIsNotAnInput(const Config& config) {
+    if (!config.exportPath) {
+        return;
+    }
+    const std::filesystem::path exportPath(*config.exportPath);
+    for (const std::string& input : config.inputFiles) {
+        std::error_code error;  // the error_code overload never throws
+        if (std::filesystem::equivalent(exportPath, input, error)) {
+            throw ConfigError("export file '" + *config.exportPath + "' is also an input file ('" +
+                              input + "'); refusing to overwrite the recording");
+        }
+    }
+}
+
 void exportIssues(const QualityReport& report, const std::string& path) {
     std::ofstream file(path);
     if (!file) {
@@ -61,6 +76,8 @@ ExitCode App::run(const std::vector<std::string>& args, std::ostream& out, std::
             out << "sensorqc " << version() << '\n' << CliParser::usage();
             return ExitCode::Clean;
         }
+
+        ensureExportIsNotAnInput(cli.config);
 
         QualityReport report = analyzeFiles(cli.config);
         report.inputFiles = cli.config.inputFiles;
