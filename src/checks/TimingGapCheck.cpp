@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <limits>
 #include <string>
 
 #include "checks/SortedView.hpp"
@@ -23,7 +24,19 @@ Issue makeIssue(IssueType type, const std::string& streamId, const Record& befor
     return issue;
 }
 
-std::string describeGap(const Record& before, const Record& after, std::int64_t dt,
+std::uint64_t estimateUnexplained(double dt, double interval, std::uint64_t dseq) {
+    constexpr double kTwoTo64 = 18446744073709551616.0;  // first value that no longer fits
+    const double unexplained = std::round(dt / interval) - static_cast<double>(dseq);
+    if (!(unexplained >= 1.0)) {
+        return 1;  // a reported gap always means at least one record
+    }
+    if (unexplained >= kTwoTo64) {
+        return std::numeric_limits<std::uint64_t>::max();
+    }
+    return static_cast<std::uint64_t>(unexplained);
+}
+
+std::string describeGap(const Record& before, const Record& after, std::uint64_t dt,
                         std::int64_t interval) {
     return "time gap " + std::to_string(dt) + " between sequence " +
            std::to_string(before.sequence) + " and " + std::to_string(after.sequence) +
@@ -46,11 +59,9 @@ void TimingGapCheck::run(const Stream& stream, const StreamConfig& config,
     for (std::size_t i = 1; i < sorted.size(); ++i) {
         const Record& before = *sorted[i - 1];
         const Record& after = *sorted[i];
-        const std::int64_t dt = after.timestamp - before.timestamp;
-        const std::uint64_t dseq = after.sequence - before.sequence;  // >= 1 (sorted, unique)
-        const double dtD = static_cast<double>(dt);
+        const std::uint64_t dseq = after.sequence - before.sequence;
 
-        if (dt <= 0) {
+        if (after.timestamp <= before.timestamp) {
             Issue issue = makeIssue(IssueType::TimestampRegression, stream.id(), before, after);
             issue.detail = "sequence " + std::to_string(after.sequence) + " has timestamp " +
                            std::to_string(after.timestamp) + ", not after sequence " +
@@ -60,16 +71,18 @@ void TimingGapCheck::run(const Stream& stream, const StreamConfig& config,
             continue;
         }
 
+        const std::uint64_t dt = static_cast<std::uint64_t>(after.timestamp) -
+                                 static_cast<std::uint64_t>(before.timestamp);
+        const double dtD = static_cast<double>(dt);
+
         if (dtD <= singleThreshold) {
             continue;
         }
 
         const double explainedThreshold = singleThreshold * static_cast<double>(dseq);
         if (dtD > explainedThreshold) {
-            const long long samplesInGap = std::llround(dtD / intervalD);
-            const long long unexplained = samplesInGap - static_cast<long long>(dseq);
             Issue issue = makeIssue(IssueType::InferredMissing, stream.id(), before, after);
-            issue.count = static_cast<std::uint64_t>(std::max(1LL, unexplained));
+            issue.count = estimateUnexplained(dtD, intervalD, dseq);
             issue.detail =
                 describeGap(before, after, dt, interval) + ": about " +
                 std::to_string(issue.count) + " record(s) missing" +

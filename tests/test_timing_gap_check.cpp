@@ -1,4 +1,5 @@
 #include <cstdint>
+#include <limits>
 #include <string>
 #include <utility>
 #include <vector>
@@ -116,4 +117,35 @@ TEST_CASE("TimingGapCheck: per-stream gap factor changes what counts as a gap") 
     const std::vector<SeqTime> records{{1, 0}, {2, 10}, {3, 35}};
     CHECK(runCheck(records, makeConfig(10, 1.5)).size() == 1);
     CHECK(runCheck(records, makeConfig(10, 3.0)).empty());
+}
+
+TEST_CASE("TimingGapCheck: timestamps at the int64 limits do not overflow") {
+    constexpr std::int64_t kMin = std::numeric_limits<std::int64_t>::min();
+    constexpr std::int64_t kMax = std::numeric_limits<std::int64_t>::max();
+
+    // A huge jump FORWARD is a gap, never a regression
+    const auto forward = runCheck({{1, kMin}, {2, kMax}}, makeConfig(10));
+    CHECK(forward.size() == 1);
+    if (forward.size() == 1) {
+        CHECK(forward[0].type == IssueType::InferredMissing);
+        CHECK(forward[0].count > 1000000000000000000ULL);
+    }
+
+    // A huge jump BACKWARD is a regression and must not be missed
+    const auto backward = runCheck({{1, kMax}, {2, kMin}}, makeConfig(10));
+    CHECK(backward.size() == 1);
+    if (backward.size() == 1) {
+        CHECK(backward[0].type == IssueType::TimestampRegression);
+    }
+}
+
+TEST_CASE("TimingGapCheck: the estimate never exceeds the uint64 range") {
+    constexpr std::int64_t kMin = std::numeric_limits<std::int64_t>::min();
+    constexpr std::int64_t kMax = std::numeric_limits<std::int64_t>::max();
+    // interval 1: about 1.8e19 samples, more than any int64 could count
+    const auto issues = runCheck({{1, kMin}, {2, kMax}}, makeConfig(1, 1.0));
+    CHECK(issues.size() == 1);
+    if (issues.size() == 1) {
+        CHECK(issues[0].count >= 18000000000000000000ULL);
+    }
 }
