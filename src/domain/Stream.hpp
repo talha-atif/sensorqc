@@ -6,7 +6,7 @@
 #include <string_view>
 #include <vector>
 
-#include "Record.hpp"
+#include "domain/Record.hpp"
 
 namespace sensorqc {
 

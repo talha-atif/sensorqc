@@ -1,7 +1,7 @@
 #include <set>
 #include <string_view>
 
-#include "Issue.hpp"
+#include "domain/Issue.hpp"
 #include "TestHarness.hpp"
 
 using sensorqc::Issue;

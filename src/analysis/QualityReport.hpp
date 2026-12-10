@@ -5,8 +5,8 @@
 #include <string>
 #include <vector>
 
-#include "Config.hpp"
-#include "Issue.hpp"
+#include "config/Config.hpp"
+#include "domain/Issue.hpp"
 
 namespace sensorqc {
 

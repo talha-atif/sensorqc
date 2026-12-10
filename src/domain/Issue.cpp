@@ -1,4 +1,4 @@
-#include "Issue.hpp"
+#include "domain/Issue.hpp"
 
 namespace sensorqc {
 

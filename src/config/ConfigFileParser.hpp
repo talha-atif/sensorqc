@@ -4,7 +4,7 @@
 #include <string>
 #include <string_view>
 
-#include "Config.hpp"
+#include "config/Config.hpp"
 
 namespace sensorqc {
 

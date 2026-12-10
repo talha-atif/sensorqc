@@ -5,12 +5,12 @@
 #include <vector>
 
 #include "App.hpp"
-#include "Config.hpp"
-#include "ConfigFileParser.hpp"
-#include "CsvParser.hpp"
-#include "QualityChecker.hpp"
-#include "QualityReport.hpp"
-#include "Stream.hpp"
+#include "config/Config.hpp"
+#include "config/ConfigFileParser.hpp"
+#include "input/CsvParser.hpp"
+#include "analysis/QualityChecker.hpp"
+#include "analysis/QualityReport.hpp"
+#include "domain/Stream.hpp"
 #include "TestHarness.hpp"
 
 using sensorqc::App;

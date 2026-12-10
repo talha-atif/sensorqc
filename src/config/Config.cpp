@@ -1,8 +1,8 @@
-#include "Config.hpp"
+#include "config/Config.hpp"
 
 #include <string>
 
-#include "Errors.hpp"
+#include "common/Errors.hpp"
 
 namespace sensorqc {
 

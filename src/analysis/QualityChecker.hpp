@@ -4,9 +4,9 @@
 #include <memory>
 #include <vector>
 
-#include "Config.hpp"
-#include "QualityReport.hpp"
-#include "Stream.hpp"
+#include "config/Config.hpp"
+#include "analysis/QualityReport.hpp"
+#include "domain/Stream.hpp"
 #include "checks/IStreamCheck.hpp"
 
 namespace sensorqc {

@@ -1,4 +1,4 @@
-#include "Stream.hpp"
+#include "domain/Stream.hpp"
 
 #include <stdexcept>
 #include <utility>

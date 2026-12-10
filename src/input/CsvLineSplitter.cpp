@@ -1,4 +1,4 @@
-#include "CsvLineSplitter.hpp"
+#include "input/CsvLineSplitter.hpp"
 
 namespace sensorqc {
 

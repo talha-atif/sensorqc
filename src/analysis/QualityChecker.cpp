@@ -1,4 +1,4 @@
-#include "QualityChecker.hpp"
+#include "analysis/QualityChecker.hpp"
 
 #include <algorithm>
 #include <stdexcept>

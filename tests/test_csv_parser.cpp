@@ -2,8 +2,8 @@
 #include <string>
 #include <vector>
 
-#include "CsvParser.hpp"
-#include "Errors.hpp"
+#include "input/CsvParser.hpp"
+#include "common/Errors.hpp"
 #include "TestHarness.hpp"
 
 using sensorqc::ColumnLayout;

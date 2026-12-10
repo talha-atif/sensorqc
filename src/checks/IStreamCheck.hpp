@@ -3,9 +3,9 @@
 #include <string_view>
 #include <vector>
 
-#include "Config.hpp"
-#include "Issue.hpp"
-#include "Stream.hpp"
+#include "config/Config.hpp"
+#include "domain/Issue.hpp"
+#include "domain/Stream.hpp"
 
 namespace sensorqc {
 

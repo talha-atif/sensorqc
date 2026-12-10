@@ -1,4 +1,4 @@
-#include "Record.hpp"
+#include "domain/Record.hpp"
 #include "TestHarness.hpp"
 
 using sensorqc::Record;

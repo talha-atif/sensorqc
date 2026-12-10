@@ -1,4 +1,4 @@
-#include "CsvParser.hpp"
+#include "input/CsvParser.hpp"
 
 #include <algorithm>
 #include <charconv>
@@ -9,8 +9,8 @@
 #include <system_error>
 #include <utility>
 
-#include "Errors.hpp"
-#include "NumberParsing.hpp"
+#include "common/Errors.hpp"
+#include "common/NumberParsing.hpp"
 
 namespace sensorqc {
 

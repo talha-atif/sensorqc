@@ -1,13 +1,13 @@
-#include "ConfigFileParser.hpp"
+#include "config/ConfigFileParser.hpp"
 
 #include <cmath>
 #include <cstdint>
 #include <fstream>
 #include <istream>
 
-#include "CsvLineSplitter.hpp"  // trimWhitespace
-#include "Errors.hpp"
-#include "NumberParsing.hpp"
+#include "input/CsvLineSplitter.hpp"  // trimWhitespace
+#include "common/Errors.hpp"
+#include "common/NumberParsing.hpp"
 
 namespace sensorqc {
 

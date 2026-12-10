@@ -5,13 +5,13 @@
 #include <ostream>
 #include <utility>
 
-#include "CliParser.hpp"
-#include "Config.hpp"
-#include "CsvParser.hpp"
-#include "Errors.hpp"
-#include "QualityChecker.hpp"
-#include "QualityReport.hpp"
-#include "Stream.hpp"
+#include "config/CliParser.hpp"
+#include "config/Config.hpp"
+#include "input/CsvParser.hpp"
+#include "common/Errors.hpp"
+#include "analysis/QualityChecker.hpp"
+#include "analysis/QualityReport.hpp"
+#include "domain/Stream.hpp"
 #include "output/CsvIssueWriter.hpp"
 #include "output/TextReportWriter.hpp"
 

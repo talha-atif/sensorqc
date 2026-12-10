@@ -1,7 +1,7 @@
 #include <string_view>
 #include <vector>
 
-#include "CsvLineSplitter.hpp"
+#include "input/CsvLineSplitter.hpp"
 #include "TestHarness.hpp"
 
 using sensorqc::CsvLineSplitter;

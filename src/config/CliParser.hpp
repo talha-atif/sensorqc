@@ -4,8 +4,8 @@
 #include <string_view>
 #include <vector>
 
-#include "Config.hpp"
-#include "ConfigFileParser.hpp"
+#include "config/Config.hpp"
+#include "config/ConfigFileParser.hpp"
 
 namespace sensorqc {
 

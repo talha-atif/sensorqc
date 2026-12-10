@@ -15,16 +15,16 @@ endif()
 
 add_library(sensorqc_core
     src/App.cpp
-    src/Record.cpp
-    src/Issue.cpp
-    src/Stream.cpp
-    src/Config.cpp
-    src/CsvLineSplitter.cpp
-    src/CsvParser.cpp
-    src/QualityReport.cpp
-    src/QualityChecker.cpp
-    src/ConfigFileParser.cpp
-    src/CliParser.cpp
+    src/domain/Record.cpp
+    src/domain/Issue.cpp
+    src/domain/Stream.cpp
+    src/config/Config.cpp
+    src/input/CsvLineSplitter.cpp
+    src/input/CsvParser.cpp
+    src/analysis/QualityReport.cpp
+    src/analysis/QualityChecker.cpp
+    src/config/ConfigFileParser.cpp
+    src/config/CliParser.cpp
     src/checks/SortedView.cpp
     src/checks/SequenceGapCheck.cpp
     src/checks/DuplicateCheck.cpp

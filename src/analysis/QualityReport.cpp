@@ -1,4 +1,4 @@
-#include "QualityReport.hpp"
+#include "analysis/QualityReport.hpp"
 
 #include <algorithm>
 

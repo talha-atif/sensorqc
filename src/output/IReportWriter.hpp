@@ -2,7 +2,7 @@
 
 #include <iosfwd>
 
-#include "QualityReport.hpp"
+#include "analysis/QualityReport.hpp"
 
 namespace sensorqc {
 

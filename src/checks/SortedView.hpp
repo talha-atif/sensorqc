@@ -2,8 +2,8 @@
 
 #include <vector>
 
-#include "Record.hpp"
-#include "Stream.hpp"
+#include "domain/Record.hpp"
+#include "domain/Stream.hpp"
 
 namespace sensorqc {
 

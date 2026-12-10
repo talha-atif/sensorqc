@@ -3,8 +3,8 @@
 #include <string>
 #include <vector>
 
-#include "CliParser.hpp"
-#include "Errors.hpp"
+#include "config/CliParser.hpp"
+#include "common/Errors.hpp"
 #include "TestHarness.hpp"
 
 using sensorqc::CliParser;

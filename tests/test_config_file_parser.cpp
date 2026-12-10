@@ -1,8 +1,8 @@
 #include <sstream>
 #include <string>
 
-#include "ConfigFileParser.hpp"
-#include "Errors.hpp"
+#include "config/ConfigFileParser.hpp"
+#include "common/Errors.hpp"
 #include "TestHarness.hpp"
 
 using sensorqc::Config;

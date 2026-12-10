@@ -7,10 +7,10 @@
 #include <string_view>
 #include <vector>
 
-#include "Config.hpp"
-#include "CsvLineSplitter.hpp"
-#include "Issue.hpp"
-#include "Record.hpp"
+#include "config/Config.hpp"
+#include "input/CsvLineSplitter.hpp"
+#include "domain/Issue.hpp"
+#include "domain/Record.hpp"
 
 namespace sensorqc {
 

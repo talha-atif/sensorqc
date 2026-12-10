@@ -1,11 +1,11 @@
-#include "CliParser.hpp"
+#include "config/CliParser.hpp"
 
 #include <cstddef>
 #include <string>
 #include <utility>
 #include <vector>
 
-#include "Errors.hpp"
+#include "common/Errors.hpp"
 
 namespace sensorqc {
 

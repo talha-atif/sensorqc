@@ -1,7 +1,7 @@
 #include <stdexcept>
 
-#include "Config.hpp"
-#include "Errors.hpp"
+#include "config/Config.hpp"
+#include "common/Errors.hpp"
 #include "TestHarness.hpp"
 
 using sensorqc::Config;
