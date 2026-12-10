@@ -1,3 +1,15 @@
+# Dataset 02: missing data (run with --config data/sensorqc.cfg)
+# Streams (interleaved): IMU every 10 ms (6 values), ACOUSTIC every 50 ms (2 values)
+# Planted irregularities, expected results:
+#   IMU       sequences 6-7 never sent           -> Missing CONFIRMED: 2 records in 1 range
+#                                                   + Timing gap (explained) 5 -> 8
+#   IMU       +30 ms clock gap between 14 and 15  -> Missing INFERRED: ~3 records in 1 gap
+#             (sequence numbers contiguous)
+#   ACOUSTIC  sequence 3 never sent              -> Missing CONFIRMED: 1 record in 1 range
+#                                                   + Timing gap (explained) 2 -> 4
+#   ACOUSTIC  +100 ms gap between 5 and 6         -> Missing INFERRED: ~2 records in 1 gap
+# Expected: IMU 18 records / 3 issues, ACOUSTIC 5 records / 3 issues, exit code 1
+
 stream_id,sequence,timestamp,v1,v2,v3,v4,v5,v6
 IMU,1,0,0.000,0.005,9.810,0.000,0.050,-0.020
 ACOUSTIC,1,0,52.4,410

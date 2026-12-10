@@ -1,3 +1,15 @@
+# Dataset 03: duplicated and out-of-order records (run with --config data/sensorqc.cfg)
+# Streams (interleaved): IMU every 10 ms (6 values), ACOUSTIC every 50 ms (2 values)
+# Planted irregularities, expected results:
+#   IMU       sequence 5 received twice, identical       -> Duplicate (exact)
+#   IMU       sequence 12 received twice, different data -> Duplicate (conflicting)
+#   IMU       sequence 9 arrives after 10                -> Out of order
+#   IMU       sequence 16 arrives after 17 and 18        -> Out of order
+#   ACOUSTIC  sequence 2 received twice, identical       -> Duplicate (exact)
+#   ACOUSTIC  sequence 4 arrives after 5                 -> Out of order
+# No missing data and no timing gaps: late records fill their slots.
+# Expected: IMU 22 records / 4 issues, ACOUSTIC 7 records / 2 issues, exit code 1
+
 stream_id,sequence,timestamp,v1,v2,v3,v4,v5,v6
 IMU,1,0,0.000,0.005,9.810,0.000,0.050,-0.020
 IMU,2,10,0.011,0.003,9.833,0.039,0.038,-0.008

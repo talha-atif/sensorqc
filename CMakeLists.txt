@@ -31,6 +31,7 @@ add_library(sensorqc_core
     src/checks/OutOfOrderCheck.cpp
     src/checks/TimingGapCheck.cpp
     src/output/TextReportWriter.cpp
+    src/output/CsvIssueWriter.cpp
 )
 
 target_include_directories(sensorqc_core PUBLIC src)

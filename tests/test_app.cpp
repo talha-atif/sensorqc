@@ -101,3 +101,34 @@ TEST_CASE("App: a malformed row alone counts as an issue") {
     CHECK(result.code == ExitCode::IssuesFound);
     CHECK(contains(result.out, "invalid timestamp 'oops'"));
 }
+
+TEST_CASE("App: --export writes the irregularities to a CSV file") {
+    const TempFile csv("sensorqc_app_export_in.csv",
+                       "stream_id,sequence,timestamp,v\n"
+                       "IMU,1,0,1.0\n"
+                       "IMU,3,20,1.0\n");
+    const auto exportPath = std::filesystem::temp_directory_path() / "sensorqc_app_export_out.csv";
+
+    const RunResult result =
+        runApp({"--interval", "IMU=10", "--export", exportPath.string(), csv.path()});
+    CHECK(result.code == ExitCode::IssuesFound);
+    CHECK(contains(result.out, "Irregularities exported to"));
+
+    std::ifstream exported(exportPath);
+    const std::string content((std::istreambuf_iterator<char>(exported)),
+                              std::istreambuf_iterator<char>());
+    exported.close();
+    std::filesystem::remove(exportPath);
+
+    CHECK(contains(content, "stream,type,sequence_from"));
+    CHECK(contains(content, "IMU,missing_sequence,2,2,"));
+}
+
+TEST_CASE("App: an export file that cannot be written exits with Error") {
+    const TempFile csv("sensorqc_app_export_bad.csv",
+                       "stream_id,sequence,timestamp,v\n"
+                       "IMU,1,0,1.0\n");
+    const RunResult result = runApp({"--export", "no/such/dir/out.csv", csv.path()});
+    CHECK(result.code == ExitCode::Error);
+    CHECK(contains(result.err, "cannot write export file"));
+}

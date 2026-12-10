@@ -16,4 +16,10 @@ public:
     using std::runtime_error::runtime_error;
 };
 
+// An output file (e.g. --export) cannot be written
+class OutputError : public std::runtime_error {
+public:
+    using std::runtime_error::runtime_error;
+};
+
 }  // namespace sensorqc

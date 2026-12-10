@@ -1,3 +1,10 @@
+# Dataset 01: normal measurements
+# Streams (interleaved in one file):
+#   IMU       every 10 ms, values: acc_x, acc_y, acc_z [m/s^2], gyro_x, gyro_y, gyro_z [rad/s]
+#   ACOUSTIC  every 50 ms, values: loudness [dB], dominant_frequency [Hz]
+# Run with: --interval IMU=10 --interval ACOUSTIC=50
+# Expected: IMU 20 records, ACOUSTIC 4 records, 0 issues
+
 stream_id,sequence,timestamp,v1,v2,v3,v4,v5,v6
 IMU,1,0,0.000,0.005,9.810,0.000,0.050,-0.020
 ACOUSTIC,1,0,52.4,410

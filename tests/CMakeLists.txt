@@ -17,6 +17,7 @@ add_executable(sensorqc_tests
     test_config_file_parser.cpp
     test_cli_parser.cpp
     test_datasets.cpp
+    test_csv_issue_writer.cpp
 )
 
 target_link_libraries(sensorqc_tests PRIVATE sensorqc_core sensorqc_warnings)

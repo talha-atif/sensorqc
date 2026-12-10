@@ -1,6 +1,7 @@
 #include "App.hpp"
 
 #include <exception>
+#include <fstream>
 #include <ostream>
 #include <utility>
 
@@ -11,6 +12,7 @@
 #include "QualityChecker.hpp"
 #include "QualityReport.hpp"
 #include "Stream.hpp"
+#include "output/CsvIssueWriter.hpp"
 #include "output/TextReportWriter.hpp"
 
 #ifndef SENSORQC_VERSION
@@ -37,6 +39,14 @@ QualityReport analyzeFiles(const Config& config) {
     return report;
 }
 
+void exportIssues(const QualityReport& report, const std::string& path) {
+    std::ofstream file(path);
+    if (!file) {
+        throw OutputError("cannot write export file '" + path + "'");
+    }
+    CsvIssueWriter{}.write(report, file);
+}
+
 }  // namespace
 
 std::string_view App::version() noexcept {
@@ -59,9 +69,16 @@ ExitCode App::run(const std::vector<std::string>& args, std::ostream& out,
         const TextReportWriter writer(cli.config.verbose, cli.config.timeUnit);
         writer.write(report, out);
 
+        if (cli.config.exportPath) {
+            exportIssues(report, *cli.config.exportPath);
+            out << "Irregularities exported to " << *cli.config.exportPath << '\n';
+        }
+
         return report.hasIssues() ? ExitCode::IssuesFound : ExitCode::Clean;
     } catch (const ConfigError& e) {  // bad command line / config: show how to use it
         err << "error: " << e.what() << "\n\n" << CliParser::usage();
+    } catch (const OutputError& e) {  // the export file cannot be written
+        err << "error: " << e.what() << '\n';
     } catch (const InputError& e) {  // an input file is unusable
         err << "error: " << e.what() << '\n';
     } catch (const std::exception& e) {  // a bug: report it, never crash silently
