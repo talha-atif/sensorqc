@@ -205,7 +205,7 @@ class OutputError : public std::runtime_error { using std::runtime_error::runtim
 **Why separate `StreamOverride` and `StreamConfig`?** An override must be able to say "not set". If an interval-only override stored a concrete `gapFactor = 1.5`, a global `--gap-factor 3` would be silently ignored for that stream. `forStream()` resolves each field with `value_or(defaultGapFactor)`. The checks only ever receive a resolved `StreamConfig`, so the type system stops them from seeing unresolved settings.
 
 **Validation rules** live in one place, `Config::validate()`. Both the CLI parser and the config-file parser call it:
-- gap factor (global and per stream) ≥ 1.0, because a smaller factor would flag every normal sample as a gap
+- gap factor (global and per stream) between 1 and 1000 (`kMinGapFactor`, `kMaxGapFactor`): a smaller factor would flag every normal sample as a gap, and a huge one makes the threshold infinite
 - sampling interval > 0
 - the key column names are not empty and are all different
 
@@ -546,7 +546,7 @@ The core is built as a **library** so the tests link against exactly the code th
 - `TEST_CASE("name") { ... }` registers itself through a static `Registrar`. The registry is a function-local static, which avoids the static-initialisation-order fiasco. Unique names come from a two-level `TH_CONCAT` with `__LINE__`.
 - `CHECK(expr)` records the failure with file and line, and the test continues. `CHECK_THROWS(expr, Type)` and `CHECK_NOTHROW(expr)` are also provided.
 - The runner prints `[ PASS ]`/`[ FAIL ]` per test and `N/M tests passed`, catches unexpected exceptions, and returns non-zero on failure (needed by CTest).
-- 145 test cases: unit tests for every class, plus end-to-end tests that assert the exact findings per stream on all three datasets.
+- 147 test cases: unit tests for every class, plus end-to-end tests that assert the exact findings per stream on all three datasets.
 
 ---
 
@@ -632,3 +632,4 @@ Each step was one small commit that built with zero warnings and passed all test
 | Layout | `src/` grouped into `common/`, `domain/`, `config/`, `input/`, `checks/`, `analysis/`, `output/` | The folder structure mirrors the architecture |
 | Report | Summary table, grouped checks, severity symbols, colours only in a real terminal (`Terminal.hpp`), `TextReportOptions` | Faster to understand, while files and pipes stay plain text |
 | Robustness (after a test and review pass) | `--export` onto an input file refused. Empty recordings and CR-only line endings rejected instead of reported clean. Timing check compares before subtracting (no int64 overflow). Warnings for settings of unknown streams. Directories rejected as input or config. Control characters escaped in the report. Option values may not look like options. `--help` checked first. BOM allowed in config files. Export write errors detected. Singular "1 record". Summary columns sized to their content | Found by testing about 100 hostile inputs, with AddressSanitizer and UndefinedBehaviorSanitizer |
+| Retest follow-ups | The unknown-stream warning lists at most 10 stream names ("and N more"). The gap factor is limited to 1–1000 | With 100,000 streams the warning was a 789,000-character line; `--gap-factor 1e308` gave "gap if > inf" |

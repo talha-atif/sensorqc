@@ -59,7 +59,7 @@ zero warnings, all tests pass, and both builds produce identical reports.
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build
-ctest --test-dir build --output-on-failure        # 145 unit and end-to-end tests
+ctest --test-dir build --output-on-failure        # 147 unit and end-to-end tests
 ```
 
 Run it on the sample datasets (the intervals come from `data/sensorqc.cfg`):
@@ -128,7 +128,7 @@ Stream names are case-sensitive. If a name does not match any stream in the data
 
 ### `--gap-factor F`: how large a time step must be to count as a gap
 A step counts as a gap when it is larger than **F × interval** (default 1.5). Raise it for
-sensors with a lot of jitter, lower it (down to 1.0) to be stricter.
+sensors with a lot of jitter, lower it (down to 1) to be stricter. Allowed range: 1 to 1000.
 ```bash
 ./build/sensorqc --config data/sensorqc.cfg --gap-factor 4 data/02_missing.csv
 ```
@@ -290,7 +290,7 @@ All settings (in a config file, or on the command line with `--set KEY=VALUE`):
 | Key | Example | Meaning |
 |---|---|---|
 | `interval.<STREAM>` | `interval.IMU = 10` | Expected sampling interval of one stream (whole number > 0) |
-| `gap_factor` | `gap_factor = 1.5` | Global gap factor (≥ 1.0) |
+| `gap_factor` | `gap_factor = 1.5` | Global gap factor (1 to 1000) |
 | `gap_factor.<STREAM>` | `gap_factor.IMU = 2.0` | Gap factor for one stream only |
 | `column.stream` | `column.stream = sensor` | Name of the stream-id column |
 | `column.sequence` | `column.sequence = seq` | Name of the sequence-number column |
@@ -406,7 +406,7 @@ Each dataset documents its planted problems and the expected result in its `#` h
 | `data/03_duplicates_out_of_order.csv` | Exact and conflicting duplicates, late records | IMU: 1 exact, 1 conflicting, 2 out of order; ACOUSTIC: 1 exact, 1 out of order; exit code 1 |
 | `data/sensorqc.cfg` | Intervals for the sample streams | |
 
-**Tests** (`tests/`, 145 test cases, run with `ctest`):
+**Tests** (`tests/`, 147 test cases, run with `ctest`):
 - **Unit tests** cover every class: parser edge cases, each check, the configuration, and the report writers.
 - **End-to-end tests** (`tests/test_datasets.cpp`) run the real pipeline on the three datasets
   and assert the **exact** counts per stream and the exit code. This demonstrates that
