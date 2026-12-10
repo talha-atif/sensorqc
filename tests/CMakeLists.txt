@@ -13,6 +13,8 @@ add_executable(sensorqc_tests
     test_timing_gap_check.cpp
     test_quality_checker.cpp
     test_text_report_writer.cpp
+    test_config_file_parser.cpp
+    test_cli_parser.cpp
 )
 
 target_link_libraries(sensorqc_tests PRIVATE sensorqc_core sensorqc_warnings)

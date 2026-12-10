@@ -10,22 +10,11 @@
 #include <utility>
 
 #include "Errors.hpp"
+#include "NumberParsing.hpp"
 
 namespace sensorqc {
 
 namespace {
-
-template <typename T>
-std::optional<T> parseNumber(std::string_view text) noexcept {
-    T value{};
-    const char* const first = text.data();
-    const char* const last = text.data() + text.size();
-    const auto [end, error] = std::from_chars(first, last, value);
-    if (error != std::errc{} || end != last) {
-        return std::nullopt;
-    }
-    return value;
-}
 
 std::string_view stripUtf8Bom(std::string_view line) noexcept {
     constexpr std::string_view kBom = "\xEF\xBB\xBF";
