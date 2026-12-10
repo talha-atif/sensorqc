@@ -52,8 +52,9 @@ When it is redirected to a file or pipe it stays plain ASCII, as shown above.
 ## 1. Build and run
 
 **Requirements:** CMake ≥ 3.16 and a C++17 compiler with `std::from_chars` for
-floating-point numbers (GCC ≥ 11, or another compiler with that support).
-Developed and tested with GCC 16.2 and CMake 4.3 on Fedora Linux. Nothing else is needed.
+floating-point numbers (e.g. GCC ≥ 11 or a recent Clang). Nothing else is needed.
+Tested on Fedora Linux with CMake 4.3 and **both GCC 16.2 and Clang 23.1** (libstdc++):
+zero warnings, all tests pass, and both builds produce identical reports.
 
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
@@ -69,6 +70,19 @@ Run it on the sample datasets (the intervals come from `data/sensorqc.cfg`):
 ./build/sensorqc --config data/sensorqc.cfg --verbose data/03_duplicates_out_of_order.csv
 ./build/sensorqc --config data/sensorqc.cfg --export issues.csv data/02_missing.csv
 ```
+
+**Building with Clang instead of GCC.** Use a separate build folder, so both builds can
+exist side by side:
+
+```bash
+cmake -S . -B build-clang -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_BUILD_TYPE=Release
+cmake --build build-clang
+ctest --test-dir build-clang --output-on-failure
+./build-clang/sensorqc --config data/sensorqc.cfg data/02_missing.csv
+```
+
+`CMAKE_CXX_COMPILER` is only read when a build folder is created. To switch the compiler of
+an existing folder, delete it first (`rm -rf build-clang`).
 
 For every option with examples, see the usage guide in §2.
 

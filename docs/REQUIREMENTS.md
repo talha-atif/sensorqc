@@ -1,7 +1,7 @@
 # Sensor Data Quality Checker — Requirements Specification
 
 Source: *Phase 2 Technical Application Task* (deadline **11 Dec 2026**, budget **6–8 h**).
-Status: v1.0, final. All Must and Should requirements are implemented, and so is the optional CSV export (C). The only exception is NFR-02: builds were verified only on Linux (GCC 16), not on macOS or Windows. Items marked **[A]** are our assumptions, not stated in the brief. They were resolved as listed in §9.
+Status: v1.0, final. All Must and Should requirements are implemented, and so is the optional CSV export (C). The only exception is NFR-02: builds were verified on Linux with GCC 16 and Clang 23, but not on macOS or Windows. Items marked **[A]** are our assumptions, not stated in the brief. They were resolved as listed in §9.
 
 Priority: **M** = Must (stated in the brief), **S** = Should (implied by the evaluation criteria), **C** = Could (optional).
 
