@@ -1,7 +1,7 @@
 # Sensor Data Quality Checker — Software Design
 
-Status: v0.3. Updated to match the code through milestone 3. The changes since v0.1 are listed in §15.
-Based on [REQUIREMENTS.md](REQUIREMENTS.md) v0.2 (including its section 9, Decisions).
+Status: v1.0, final. Matches the submitted code (all milestones done). The changes since v0.1 are listed in §15.
+Based on [REQUIREMENTS.md](REQUIREMENTS.md) v1.0 (including its section 9, Decisions).
 
 ---
 
@@ -55,15 +55,15 @@ Dependencies point **downward only**. The Domain layer depends on nothing, and n
 ## 3. Structs vs. classes (C++ Core Guidelines C.2 / C.8)
 
 - **`struct`**: plain data with no invariant to protect. All members are public, and it is copyable.
-  Used for: `Record`, `SourceLocation`, `Issue`, `ColumnLayout`, `StreamOverride`, `StreamConfig`, `Config`, `ParseResult`, `StreamReport`, `QualityReport`.
+  Used for: `Record`, `SourceLocation`, `Issue`, `ColumnLayout`, `StreamOverride`, `StreamConfig`, `Config`, `CommandLine`, `ParseResult`, `StreamReport`, `QualityReport`, `TextReportOptions`.
 - **`class`**: has an invariant or behaviour, so members are private and it exposes a narrow interface.
-  Used for: `Stream`, `StreamSet`, `CsvLineSplitter`, `CsvParser`, the checks, `QualityChecker`, the writers, the config parsers, `App`.
+  Used for: `Stream`, `StreamSet`, `CsvLineSplitter`, `CsvParser`, `ConfigFileParser`, `CliParser`, the checks, `QualityChecker`, the writers, `App`.
 
 ---
 
 ## 4. Domain model
 
-### 4.1 Value types (`Record.hpp`, `Issue.hpp`)
+### 4.1 Value types (`domain/Record.hpp`, `domain/Issue.hpp`)
 
 ```cpp
 namespace sensorqc {
@@ -118,7 +118,7 @@ struct Issue {
 
 Both `toString` and `label` use a `switch` with **no `default:`**, so `-Wall` (`-Wswitch`) warns if a new `IssueType` is added but not handled.
 
-### 4.2 Stream and StreamSet (`Stream.hpp`): classes with invariants
+### 4.2 Stream and StreamSet (`domain/Stream.hpp`): classes with invariants
 
 ```cpp
 /// Invariant: every record's streamId equals id(). Records are kept in ARRIVAL order.
@@ -160,7 +160,7 @@ private:
 
 ---
 
-## 5. Configuration (`Config.hpp`, `Errors.hpp`)
+## 5. Configuration (`config/`, `common/Errors.hpp`)
 
 ```cpp
 inline constexpr double kDefaultGapFactor = 1.5;
@@ -191,6 +191,7 @@ struct Config {
     std::string                                        timeUnit = "ms";   // display label only
     std::optional<std::string>                         exportPath;        // --export (optional feature)
     bool                                               verbose = false;
+    bool                                               color = true;      // --no-color
 
     [[nodiscard]] StreamConfig forStream(std::string_view id) const;   // merges defaults with the override
     void validate() const;                                              // throws ConfigError
@@ -198,6 +199,7 @@ struct Config {
 
 class ConfigError : public std::runtime_error { using std::runtime_error::runtime_error; };   // bad CLI/config
 class InputError  : public std::runtime_error { using std::runtime_error::runtime_error; };   // unusable input file
+class OutputError : public std::runtime_error { using std::runtime_error::runtime_error; };   // export file not writable
 ```
 
 **Why separate `StreamOverride` and `StreamConfig`?** An override must be able to say "not set". If an interval-only override stored a concrete `gapFactor = 1.5`, a global `--gap-factor 3` would be silently ignored for that stream. `forStream()` resolves each field with `value_or(defaultGapFactor)`. The checks only ever receive a resolved `StreamConfig`, so the type system stops them from seeing unresolved settings.
@@ -207,33 +209,50 @@ class InputError  : public std::runtime_error { using std::runtime_error::runtim
 - sampling interval > 0
 - the key column names are not empty and are all different
 
-Planned for milestone 5:
+**Reading settings** (`config/ConfigFileParser.hpp`, `config/CliParser.hpp`):
 
 ```cpp
-class ConfigFileParser {               // key=value format, '#' starts a comment
+/// ONE "key = value" setting. Shared by the file and the command line, so both
+/// understand exactly the same keys (DRY). Throws ConfigError.
+void applyConfigSetting(Config& config, std::string_view key, std::string_view value);
+
+class ConfigFileParser {               // key = value lines; blank lines and '#' comment lines ignored
 public:
-    void parseInto(std::istream& in, Config& cfg) const;   // throws ConfigError
+    void parseInto(std::istream& in, const std::string& sourceName, Config& config) const;
+    void parseFileInto(const std::string& path, Config& config) const;   // ConfigError: "file:line: reason"
 };
+
+struct CommandLine { Config config; bool helpRequested = false; };
 
 class CliParser {
 public:
-    Config parse(int argc, const char* const argv[]) const; // throws ConfigError; loads --config first
+    [[nodiscard]] CommandLine parse(const std::vector<std::string>& args) const;  // args without argv[0]
+    [[nodiscard]] static std::string_view usage() noexcept;
+private:
+    ConfigFileParser fileParser_;      // composition: --config is delegated to it
 };
 ```
+
+- `parse` works in two passes: `--config` files are loaded first, then every other option is applied in order. The precedence *defaults < file < command line* therefore holds wherever `--config` appears.
+- The command-line options map onto config keys: `--interval S=N` → `interval.S`, `--gap-factor F` → `gap_factor`, and `--set KEY=VALUE` gives access to every key. Only `--export`, `--verbose`, `--no-color` and `--help` are CLI-only.
+- Parsing ("is it a number?") and range checks ("is it allowed?") are separate. The range rules live only in `Config::validate()`, which `CliParser::parse` always calls before returning.
+- Error messages are layered: `applyConfigSetting` gives the reason, and the file parser adds `file:line:`.
 
 **CLI**
 
 ```
 sensorqc [options] <file.csv> [more.csv ...]
-  --interval STREAM=N     expected sampling interval (repeatable)
-  --gap-factor F          global gap factor (default 1.5)
-  --config FILE           key=value configuration file
-  --export FILE           write the irregularities to a CSV file
-  --verbose               list each finding, not just the counts
-  --help
+  --interval STREAM=N   expected sampling interval of a stream (repeatable)
+  --gap-factor F        a gap is a time step > F x interval (default 1.5)
+  --config FILE         read settings from a key=value file
+  --set KEY=VALUE       any config-file setting, e.g. --set column.sequence=seq
+  --export FILE         also write all irregularities to a CSV file
+  --verbose, -v         list every finding, not only the counts
+  --no-color            plain text output, even in a terminal
+  --help, -h            show this help
 ```
 
-**Config file** (`sensorqc.cfg`)
+**Config file keys:** `interval.<STREAM>`, `gap_factor`, `gap_factor.<STREAM>`, `column.stream`, `column.sequence`, `column.timestamp`, `delimiter` (one character or `tab`), `time_unit`.
 
 ```ini
 interval.IMU      = 10
@@ -250,7 +269,7 @@ Precedence: built-in defaults < config file < CLI arguments.
 
 ---
 
-## 6. Input / parsing (`CsvLineSplitter.hpp`, `CsvParser.hpp`)
+## 6. Input / parsing (`input/`, `common/NumberParsing.hpp`)
 
 ```cpp
 [[nodiscard]] std::string_view trimWhitespace(std::string_view text) noexcept;   // spaces, tabs, CR, LF
@@ -288,7 +307,7 @@ Rules:
 - **Skipped lines:** blank lines and lines starting with `#` (comment lines let the sample datasets document their expected issues). Line numbers in reports are always the *physical* line numbers.
 - **Robustness:** a UTF-8 byte-order mark before the header is removed (Excel writes one). Windows line endings (CRLF) work because the splitter trims `\r`.
 - **Rows:** each data row needs the key columns plus **at least 1** value. A row may have more values than the header names, so mixed-stream files with different value counts work under one header (decision 8). Values are kept in file order. Their names are not stored, because no check needs them.
-- **Strict numbers:** all numbers are parsed with `std::from_chars`. It is locale-independent, does not throw or allocate, and the **whole** field must be consumed (`"12abc"` is rejected). Sequence numbers are `uint64` (negative values and overflow are rejected), timestamps are `int64`, and values are finite `double`s (`nan`/`inf` are rejected, which also keeps `sameContentAs` correct).
+- **Strict numbers:** all numbers are parsed by the shared header-only template `parseNumber<T>` (`common/NumberParsing.hpp`, also used by the config parsers), which wraps `std::from_chars`. It is locale-independent, does not throw or allocate, and the **whole** field must be consumed (`"12abc"` is rejected). Sequence numbers are `uint64` (negative values and overflow are rejected), timestamps are `int64`, and values are finite `double`s (`nan`/`inf` are rejected, which also keeps `sameContentAs` correct).
 - **Bad rows:** a single bad row (too few fields, empty stream id, invalid number, no values) becomes a `MalformedRow` issue with file, line and a reason. The row is skipped and parsing continues. Data errors are values, never exceptions.
 
 ---
@@ -352,103 +371,120 @@ ts:  0  10      60                   3 never seen                → MissingSequ
 
 The `InferredMissing` rule generalises the original "Δseq == 1" rule. It also catches cases where the time gap shows *more* missing records than the sequence numbers do.
 
-### 7.3 QualityChecker (orchestrator, milestone 4)
+### 7.3 QualityChecker (orchestrator, `analysis/QualityChecker.hpp`)
 
 ```cpp
 class QualityChecker {
 public:
-    explicit QualityChecker(std::vector<std::unique_ptr<IStreamCheck>> checks);
-    QualityReport analyze(const StreamSet& streams, const Config& cfg) const;
+    explicit QualityChecker(std::vector<std::unique_ptr<IStreamCheck>> checks);   // null check -> invalid_argument
+    [[nodiscard]] QualityReport analyze(const StreamSet& streams, const Config& config) const;
+    [[nodiscard]] std::size_t checkCount() const noexcept;
 private:
-    std::vector<std::unique_ptr<IStreamCheck>> checks_;    // owns them (RAII)
+    std::vector<std::unique_ptr<IStreamCheck>> checks_;    // owns them (RAII); class is move-only
 };
 
-std::vector<std::unique_ptr<IStreamCheck>> makeDefaultChecks();   // factory function
+[[nodiscard]] std::vector<std::unique_ptr<IStreamCheck>> makeDefaultChecks();   // factory function
 ```
 
-The checks are passed in through the constructor (**Dependency Injection**). Tests can run a single check alone, and adding a check means changing only `makeDefaultChecks()`.
+- The checks are passed in through the constructor (**Dependency Injection**). Tests use a `FakeCheck` test double, and adding a check means changing only `makeDefaultChecks()`. That factory is the only code that includes the concrete check headers.
+- For each stream (in id order): resolve `config.forStream(id)`, run every check, then `stable_sort` the issues by `(sequenceFrom, type)` for deterministic output.
+- `analyze` leaves `fileIssues` and `inputFiles` empty. The caller (`App`) owns parsing and fills them in.
 
 ---
 
-## 8. Results and output (milestone 4)
+## 8. Results and output (`analysis/QualityReport.hpp`, `output/`)
 
 ```cpp
 struct StreamReport {
     std::string        streamId;
-    std::size_t        recordCount   = 0;
-    bool               timingChecked = false;   // false when there is no interval
-    std::optional<std::int64_t> expectedInterval;
-    std::vector<Issue> issues;                   // sorted by sequence, then by type
+    std::size_t        recordCount = 0;
+    StreamConfig       config;              // the RESOLVED settings the checks actually used
+    std::vector<Issue> issues;              // sorted by sequenceFrom, then by type
 
-    std::size_t countOf(IssueType) const;
-    std::uint64_t confirmedMissing() const;      // sum of count over MissingSequence
-    std::uint64_t inferredMissing()  const;      // sum of count over InferredMissing
+    [[nodiscard]] bool timingChecked() const noexcept;          // config.expectedInterval.has_value()
+    [[nodiscard]] std::size_t   countOf(IssueType) const noexcept;  // number of issues (e.g. 2 ranges)
+    [[nodiscard]] std::uint64_t sumOf(IssueType)   const noexcept;  // sum of Issue::count (e.g. 5 records)
 };
 
 struct QualityReport {
-    std::vector<StreamReport> streams;           // sorted by streamId
-    std::vector<Issue>        fileIssues;        // MalformedRow
-    std::size_t               rowsRead = 0;
-    bool hasIssues() const noexcept;
+    std::vector<StreamReport> streams;      // sorted by streamId
+    std::vector<Issue>        fileIssues;   // MalformedRow issues from parsing
+    std::vector<std::string>  inputFiles;   // shown in the report banner
+    [[nodiscard]] std::size_t totalRecords() const noexcept;
+    [[nodiscard]] bool hasIssues() const noexcept;
 };
 
-class IReportWriter {
+class IReportWriter {                       // Strategy, like IStreamCheck; protected copy (no slicing)
 public:
     virtual ~IReportWriter() = default;
     virtual void write(const QualityReport& report, std::ostream& out) const = 0;
 };
 
-class TextReportWriter final : public IReportWriter {   // human-readable summary
+struct TextReportOptions { bool verbose = false; std::string timeUnit = "ms"; std::string title; bool styled = false; };
+
+class TextReportWriter final : public IReportWriter {   // human-readable report
 public:
-    explicit TextReportWriter(bool verbose, std::string timeUnit);
+    explicit TextReportWriter(TextReportOptions options);
     void write(const QualityReport&, std::ostream&) const override;
 };
 
-class CsvIssueWriter final : public IReportWriter {     // optional export
+class CsvIssueWriter final : public IReportWriter {     // optional export (--export FILE)
 public:
     void write(const QualityReport&, std::ostream&) const override;
-    // columns: stream,type,sequence_from,sequence_to,timestamp,count,file,line,detail
+    // stream,type,sequence_from,sequence_to,timestamp,count,file,line,detail
 };
+[[nodiscard]] std::string csvField(std::string_view text);   // RFC 4180 quoting
 ```
 
-Writers take a `std::ostream&`, so tests write to a `std::ostringstream` and compare the text. The CSV export uses `toString(IssueType)` (stable machine names), and the text report uses `label(IssueType)`.
+Storing the resolved `StreamConfig` in the report means the report shows exactly the settings that were used, and `timingChecked()` is derived from it, so the two cannot disagree.
 
-Example text output:
+**Text report layout** (`TextReportWriter`):
+1. A banner with the title (`sensorqc <version>`), the input files, and the record and malformed-row counts.
+2. A **summary table**: one row per stream with records, interval, confirmed missing, inferred missing (`~`), duplicates, late records and status, plus a legend.
+3. **One section per stream**: a header rule with name and status, the settings used, and the checks grouped by question: *Missing data* (confirmed and inferred on **separate lines**, FR-OUT-02), *Timing* (explained gaps, regressions) and *Integrity* (duplicates, out of order). With `--verbose`, a *Findings* list gives each issue with its sequence numbers, `file:line` and detail.
+4. **Malformed rows**: always listed, because they tell the user exactly what to fix.
+5. A one-line **RESULT**, plus a hint to use `--verbose`.
 
-```
-=== Stream: IMU (interval 10 ms, gap > 15 ms) ===
-Records processed          : 120
-Duplicates (exact/conflict): 1 / 0
-Out-of-order records       : 2
-Missing — CONFIRMED (seq)  : 3 in 2 ranges   [41-42], [77]
-Missing — INFERRED (time)  : ~2 samples in 1 gap   after seq 90 (Δt 30 ms)
-Timing gaps (explained)    : 2
-```
+Implementation: an internal `ReportPrinter` has one method per section. An internal `Style` class makes **every visual decision** (colour codes, symbols, rules). The printer only states the meaning of a line (`Tone`: Good / Info / Warn / Bad / Muted). Finding severity: ✘ Bad = data lost or wrong (missing, conflicting duplicate, regression, malformed); ▲ Warn = suspicious or estimated (inferred, exact duplicate, out of order); • Info = explained timing gap.
+
+**Plain vs. styled:** `styled` (ANSI colours plus Unicode ✔ ▲ ✘ ━) is enabled only when `stdout` is an interactive terminal (`common/Terminal.hpp`: `isatty`, `NO_COLOR` not set, `TERM` not `dumb`; always plain on Windows) and `--no-color` is not given. Otherwise the output is pure ASCII (`[+] [~] [x] [i]`, `|`, `=`), so files, pipes and tests get clean text. A unit test enforces that plain output is ASCII only. Padding is written by hand (no `std::setw`), so the caller's stream flags are never changed.
+
+**CSV export** (`CsvIssueWriter`): one row per issue, then the malformed rows. `type` uses the stable machine names from `toString(IssueType)`. Malformed rows leave the sequence cells empty instead of writing a misleading `0`. Text fields are quoted per RFC 4180 (the details contain commas).
 
 ---
 
-## 9. Application and error handling
+## 9. Application and error handling (`App.hpp`, `app/main.cpp`)
 
 ```cpp
 enum class ExitCode : int { Clean = 0, IssuesFound = 1, Error = 2 };
 
-class App {   // milestone 5
+class App {                                    // stateless composition root
 public:
-    int run(int argc, const char* const argv[], std::ostream& out, std::ostream& err);
+    [[nodiscard]] ExitCode run(const std::vector<std::string>& args, std::ostream& out,
+                               std::ostream& err, bool styledOutput = false) const;
+    [[nodiscard]] static std::string_view version() noexcept;   // SENSORQC_VERSION from CMake
 };
-// main.cpp:  int main(int c, char** v) { return sensorqc::App{}.run(c, v, std::cout, std::cerr); }
+
+// main.cpp
+int main(int argc, char* argv[])
+{
+    const std::vector<std::string> args(argv + 1, argv + argc);
+    const bool styled = sensorqc::stdoutIsStyledTerminal();
+    return static_cast<int>(sensorqc::App{}.run(args, std::cout, std::cerr, styled));
+}
 ```
 
-| Situation | Mechanism |
-|---|---|
-| Bad CLI or config | `ConfigError : std::runtime_error`. `App` prints the usage text and returns `Error` |
-| File cannot be opened, or header unusable | `InputError : std::runtime_error`. `App` reports it and returns `Error` |
-| Bad data row | **Not an exception.** It is data quality, so it becomes a `MalformedRow` issue |
-| Invariant violation (e.g. a record added to the wrong `Stream`) | `std::invalid_argument`. This indicates a programming error and is caught as `std::exception` at the top level |
+`App::run`: parse the command line → `--help` prints the version and usage → otherwise parse every input file into one `StreamSet`, run the `QualityChecker`, add the malformed rows and the input files, write the text report to `out`, write the optional CSV export, and return `IssuesFound` or `Clean`. Because output goes to the given streams, the whole program is tested in memory (`tests/test_app.cpp`).
 
-Exceptions are thrown only at the I/O boundaries and for broken invariants, and are caught in a single place.
+| Situation | Mechanism | Exit code |
+|---|---|---|
+| Bad CLI or config | `ConfigError`. Message plus usage on `err` | 2 |
+| Export file cannot be written | `OutputError`. Message on `err` (the report was already printed) | 2 |
+| Input file cannot be opened, or header unusable | `InputError`. Message on `err` | 2 |
+| Bad data row | **Not an exception.** It becomes a `MalformedRow` issue | 1 |
+| Invariant violation (e.g. record added to the wrong `Stream`) | `std::invalid_argument`. Caught as `std::exception`, reported as "internal error" | 2 |
 
-**Walking skeleton:** until `App` exists, `app/main.cpp` is a temporary entry point. It parses the given files, groups the records into a `StreamSet`, and prints the record counts per stream and any malformed rows. It already uses exit codes 0 (clean), 1 (issues found) and 2 (error: no files, unusable input), and has a single top-level `try`/`catch`. So the program builds and runs on real data after every milestone. The version comes from CMake (`SENSORQC_VERSION`, taken from `project(... VERSION ...)`).
+Exceptions are thrown only at the I/O boundaries and for broken invariants, and are caught **in one place** (`App::run`, most specific type first).
 
 ---
 
@@ -475,35 +511,37 @@ Exceptions are thrown only at the I/O boundaries and for broken invariants, and 
 
 ## 11. Project layout
 
-Headers sit **next to their `.cpp` files** in `src/`. sensorqc is an application, not an installed library, so a separate `include/` tree would add nothing. Includes are relative to `src/`, e.g. `#include "Record.hpp"` and `#include "checks/IStreamCheck.hpp"`.
+`src/` has one folder per layer, so the folders mirror §2. Headers sit next to their `.cpp` files. sensorqc is an application, not an installed library, so a separate `include/` tree would add nothing. Includes are relative to `src/` and name the layer, e.g. `#include "domain/Record.hpp"`.
 
 ```
 sensorqc/
-├── CMakeLists.txt            → sensorqc_warnings (INTERFACE), sensorqc_core (static lib), sensorqc (exe)
-├── src/                      headers next to their .cpp files → static library sensorqc_core
-│   ├── Record.hpp/.cpp  Issue.hpp/.cpp  Stream.hpp/.cpp  Config.hpp/.cpp  Errors.hpp
-│   ├── CsvLineSplitter.hpp/.cpp  CsvParser.hpp/.cpp
-│   ├── checks/   IStreamCheck.hpp  SortedView  SequenceGapCheck  DuplicateCheck
-│   │             OutOfOrderCheck  TimingGapCheck
-│   ├── QualityChecker  QualityReport                      (milestone 4)
-│   ├── output/   IReportWriter.hpp  TextReportWriter  CsvIssueWriter   (milestone 4 / 7)
-│   └── CliParser  ConfigFileParser  App                    (milestone 5)
-├── app/main.cpp                                            → executable sensorqc
-├── tests/
-│   ├── CMakeLists.txt        → sensorqc_tests, registered with CTest as "unit_tests"
+├── CMakeLists.txt        → sensorqc_warnings (INTERFACE), sensorqc_core (static lib), sensorqc (exe)
+├── app/main.cpp          → executable sensorqc (one-liner: App::run)
+├── src/                  → static library sensorqc_core
+│   ├── App.hpp/.cpp          composition root: the only class that knows every layer
+│   ├── common/               Errors.hpp  NumberParsing.hpp  Terminal.hpp/.cpp
+│   ├── domain/               Record  Issue  Stream
+│   ├── config/               Config  ConfigFileParser  CliParser
+│   ├── input/                CsvLineSplitter  CsvParser
+│   ├── checks/               IStreamCheck.hpp  SortedView  SequenceGapCheck  DuplicateCheck
+│   │                         OutOfOrderCheck  TimingGapCheck
+│   ├── analysis/             QualityChecker  QualityReport
+│   └── output/               IReportWriter.hpp  TextReportWriter  CsvIssueWriter
+├── tests/                → sensorqc_tests, registered with CTest as "unit_tests"
 │   ├── TestHarness.hpp  test_main.cpp
-│   └── test_<unit>.cpp       one file per class / check
-├── data/             01_normal.csv  02_missing.csv  03_duplicates_out_of_order.csv  sensorqc.cfg
-└── docs/             REQUIREMENTS.md  DESIGN.md
+│   ├── test_<unit>.cpp       one file per class / check
+│   └── test_datasets.cpp     end-to-end tests on data/ (path from SENSORQC_DATA_DIR)
+├── data/                 01_normal.csv  02_missing.csv  03_duplicates_out_of_order.csv  sensorqc.cfg
+└── docs/                 REQUIREMENTS.md  DESIGN.md
 ```
 
-The core is built as a **library** so the tests link against exactly the code the executable uses. All targets share the warning flags `-Wall -Wextra -Wpedantic -Wshadow -Wconversion` through the `sensorqc_warnings` INTERFACE target. The build must produce **zero warnings**.
+The core is built as a **library** so the tests link against exactly the code the executable uses. All targets share the warning flags `-Wall -Wextra -Wpedantic -Wshadow -Wconversion` through the `sensorqc_warnings` INTERFACE target, and the build produces **zero warnings**. The version is defined once, in `project(... VERSION ...)`, and passed to `sensorqc_core` as `SENSORQC_VERSION`.
 
 **Test harness** (`tests/TestHarness.hpp`): a small self-written header with no external download, which keeps "standard library only".
 - `TEST_CASE("name") { ... }` registers itself through a static `Registrar`. The registry is a function-local static, which avoids the static-initialisation-order fiasco. Unique names come from a two-level `TH_CONCAT` with `__LINE__`.
-- `CHECK(expr)` records the failure with file and line, and the test continues.
-- `CHECK_THROWS(expr, Type)` and `CHECK_NOTHROW(expr)`.
+- `CHECK(expr)` records the failure with file and line, and the test continues. `CHECK_THROWS(expr, Type)` and `CHECK_NOTHROW(expr)` are also provided.
 - The runner prints `[ PASS ]`/`[ FAIL ]` per test and `N/M tests passed`, catches unexpected exceptions, and returns non-zero on failure (needed by CTest).
+- 126 test cases: unit tests for every class, plus end-to-end tests that assert the exact findings per stream on all three datasets.
 
 ---
 
@@ -511,50 +549,56 @@ The core is built as a **library** so the tests link against exactly the code th
 
 | Requirement | Realised by |
 |---|---|
-| FR-IN-01/03/05/06/08 | `CsvParser`, `CsvLineSplitter`, `ColumnLayout`, `Record::values` |
+| FR-IN-01/03/05/06/08 | `CsvParser`, `CsvLineSplitter`, `ColumnLayout`, `Record::values`, `parseNumber` |
 | FR-IN-02/04 | `StreamSet` (grouping by `stream_id` across files) |
-| FR-CFG-01/02/03/04 | `CliParser`, `ConfigFileParser`, `Config::forStream`, `Config::validate`, `StreamOverride`, `StreamConfig` |
+| FR-CFG-01/02/03/04 | `CliParser`, `ConfigFileParser`, `applyConfigSetting`, `Config::forStream`, `Config::validate`, `StreamOverride`, `StreamConfig` |
 | FR-VAL-01 | `SequenceGapCheck` |
 | FR-VAL-02 | `DuplicateCheck` |
 | FR-VAL-03 | `OutOfOrderCheck` |
 | FR-VAL-04/05/07 | `TimingGapCheck` |
 | FR-VAL-06 | `uniqueSortedBySequence` (used by `SequenceGapCheck` and `TimingGapCheck`), plus decision 9 in `OutOfOrderCheck` |
-| FR-OUT-01..04 | `QualityReport`, `TextReportWriter`, sorted `StreamSet` iteration |
-| FR-OUT-05 | `CsvIssueWriter` |
-| UR-09 | Exit codes (walking-skeleton `main`, later `ExitCode` and `App::run`) |
-| NFR-04/05/06/08 | §10, `ColumnLayout`, `sensorqc_warnings` in CMake |
-| TR-01..06 | `data/`, `tests/` |
+| FR-OUT-01..04 | `QualityReport`, `TextReportWriter`, sorted `StreamSet` iteration, `stable_sort` in `QualityChecker` |
+| FR-OUT-05 | `CsvIssueWriter`, `--export` |
+| UR-06 | `SourceLocation` on every issue; `--verbose` findings with `file:line` |
+| UR-09 | `ExitCode`, `App::run` |
+| NFR-04/05/06/08 | §10, layer folders (§11), `ColumnLayout`, `sensorqc_warnings` in CMake |
+| TR-01..06 | `data/` (three documented datasets), `tests/` (unit and end-to-end) |
+| D-04 | `README.md` |
 
 ---
 
 ## 13. Implementation plan and status
 
-| # | Milestone | Est. | Status |
-|---|---|---|---|
-| 1 | CMake skeleton, walking-skeleton `main`, test harness, `Record`, `Issue`, `Stream`/`StreamSet`, `Config`, `Errors` | 0.75 h | done |
-| 2 | `CsvLineSplitter` and `CsvParser` with unit tests; `main` prints record counts; `data/01_normal.csv` | 1.25 h | done |
-| 3 | `IStreamCheck`, `SortedView` and the four checks with unit tests | 2.0 h | in progress (`TimingGapCheck` pending) |
-| 4 | `QualityChecker`, `QualityReport`, `TextReportWriter`; `main` prints findings | 1.0 h | open |
-| 5 | `CliParser`, `ConfigFileParser`, `App`; `main` becomes one line | 1.0 h | open |
-| 6 | Remaining datasets and end-to-end tests | 0.75 h | open |
-| 7 | README, plus `CsvIssueWriter` if time allows | 0.75 h | open |
-| | **Total** | **≈ 7.5 h** | |
+| # | Milestone | Status |
+|---|---|---|
+| 1 | CMake skeleton, walking-skeleton `main`, test harness, `Record`, `Issue`, `Stream`/`StreamSet`, `Config`, `Errors` | done |
+| 2 | `CsvLineSplitter` and `CsvParser`; `main` prints record counts; `data/01_normal.csv` | done |
+| 3 | `IStreamCheck`, `SortedView` and the four checks | done |
+| 4 | `QualityChecker`, `QualityReport`, `TextReportWriter` | done |
+| 5 | `ConfigFileParser`, `CliParser`, shared `parseNumber`, `App` with `ExitCode`; `main` becomes one line | done |
+| 6 | Datasets 02 and 03, `sensorqc.cfg`, end-to-end tests | done |
+| 7 | Optional CSV export (`CsvIssueWriter`, `OutputError`) | done |
+| + | `src/` grouped into layer folders (pure move, no behaviour change) | done |
+| + | Report redesign: summary table, grouped checks, colours and symbols in terminals, `--no-color` | done |
+| 8 | README, final sync of DESIGN.md and REQUIREMENTS.md | done |
 
-Each step is one small commit that builds with zero warnings and passes all tests.
+Each step was one small commit that built with zero warnings and passed all tests. The program ran on real data after every milestone (walking skeleton).
 
 ---
 
-## 14. Known limitations (for the README)
+## 14. Known limitations
 
-- No CSV quoting or escaped delimiters inside fields.
-- A trailing empty field (e.g. `IMU,1,0,1.0,`) counts as an invalid value, so the row is malformed.
+- No CSV quoting or escaped delimiters inside fields. A trailing empty field (e.g. `IMU,1,0,1.0,`) makes the row malformed.
 - No sequence-counter wrap-around or reset handling.
 - Records missing **before the first** or **after the last** received record cannot be detected from sequence numbers.
 - One corrupt, much too high sequence number (e.g. `1, 2, 9999, 3, 4`) makes every following record count as out of order. This is correct by the rule, but noisy. Outlier detection is out of scope.
+- All input files of one run are treated as **one recording**. Different recordings with the same stream ids must be checked in separate runs, otherwise they are reported as duplicates of each other.
 - Timestamps must be integers in a single unit (no ISO-8601).
-- The whole file is loaded into memory (fine for the intended file sizes; streaming is future work).
+- The whole input is held in memory (fine for the intended file sizes; streaming is future work).
 - The interval is not estimated automatically when it is not configured. Timing checks are skipped for that stream.
 - `InferredMissing` counts are estimates (rounded), not exact numbers.
+- Config files do not support a `#` comment after a value on the same line.
+- Colours and Unicode symbols only on Unix-like terminals. Windows always gets plain ASCII.
 
 ---
 
@@ -573,3 +617,10 @@ Each step is one small commit that builds with zero warnings and passes all test
 | `TimingGapCheck` | `InferredMissing` when `Δt > T × Δseq` (instead of only when `Δseq == 1`), estimate `max(1, round(Δt/interval) − Δseq)` | Also detects time gaps larger than the confirmed missing records explain |
 | Build / tests | `sensorqc_warnings` INTERFACE target with `-Wshadow -Wconversion`. Version injected by CMake. `CHECK_NOTHROW` added to the harness | Same strict warnings everywhere. Single source of truth for the version |
 | Process | Walking-skeleton `main` from milestone 1 | The program runs on real data after every milestone |
+| Configuration | One `applyConfigSetting` used by both the file and the CLI. `CliParser::parse` takes `std::vector<std::string>` and returns `CommandLine`. Added `--set` and `--no-color` | DRY. Testable without `argc`/`argv`. Every file setting is available on the CLI |
+| Parsing | `parseNumber` moved to `common/NumberParsing.hpp` | Shared by the CSV and config parsers (DRY) |
+| Results | `StreamReport` stores the resolved `StreamConfig` (instead of `timingChecked` + `expectedInterval`). `sumOf(IssueType)` replaces `confirmedMissing()`/`inferredMissing()`. `QualityReport` gains `inputFiles` and drops `rowsRead` | Report shows the exact settings used, and the two values cannot disagree. One general function instead of two special ones |
+| Application | `App::run(args, out, err, styledOutput)` with a vector of arguments. `OutputError` for the export | Testable in memory. Clear message when the export file cannot be written |
+| Optional extension | `CsvIssueWriter` with RFC 4180 quoting | The brief's optional CSV export |
+| Layout | `src/` grouped into `common/`, `domain/`, `config/`, `input/`, `checks/`, `analysis/`, `output/` | The folder structure mirrors the architecture |
+| Report | Summary table, grouped checks, severity symbols, colours only in a real terminal (`Terminal.hpp`), `TextReportOptions` | Faster to understand, while files and pipes stay plain text |

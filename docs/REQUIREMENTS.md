@@ -1,7 +1,7 @@
 # Sensor Data Quality Checker — Requirements Specification
 
 Source: *Phase 2 Technical Application Task* (deadline **11 Dec 2026**, budget **6–8 h**).
-Status: Draft v0.1. Items marked **[A]** are our assumptions, not stated in the brief. Confirm them or change them before implementation.
+Status: v1.0, final. All Must and Should requirements are implemented, and so is the optional CSV export (C). The only exception is NFR-02: builds were verified only on Linux (GCC 16), not on macOS or Windows. Items marked **[A]** are our assumptions, not stated in the brief. They were resolved as listed in §9.
 
 Priority: **M** = Must (stated in the brief), **S** = Should (implied by the evaluation criteria), **C** = Could (optional).
 
@@ -138,7 +138,7 @@ Bluetooth, GUI, physical sensor or hardware, behaviour classification, Faird int
 
 ---
 
-## 9. Decisions (open questions resolved, v0.2)
+## 9. Decisions (open questions resolved)
 
 | # | Question | Decision |
 |---|---|---|
@@ -149,5 +149,9 @@ Bluetooth, GUI, physical sensor or hardware, behaviour classification, Faird int
 | 5 | Gap threshold | Global default factor of 1.5, which each stream can override |
 | 6 | Config mechanism | CLI arguments **plus** an optional `key=value` config file. CLI values override the file |
 | 7 | Stream with no interval | Timing checks are **skipped for that stream**, with a visible warning (estimating the interval is listed as future work) |
-| 8 | Mixed-stream file, different value counts | A row may have **any number (≥ 1)** of values. Values beyond the header's names get generic names `v<n>` |
+| 8 | Mixed-stream file, different value counts | A row may have **any number (≥ 1)** of values, even more than the header names. Values are kept in file order; their names are not needed by any check and are not stored |
 | 9 | Duplicate vs. out-of-order precedence | If a sequence number was already seen, the record is a **duplicate** and is not also counted as out-of-order |
+| 10 | Comments in CSV files | Lines starting with `#` are skipped, so the sample datasets can document their expected results |
+| 11 | Several input files in one run | They are treated as **one recording**: rows with the same `stream_id` are merged. Different recordings are checked in separate runs |
+| 12 | Inferred missing when sequence numbers also jump | Inferred when Δt > gap factor × interval × Δseq, i.e. when the time gap is larger than the confirmed missing records explain |
+| 13 | Report appearance | Colours and Unicode symbols only in an interactive terminal (`--no-color` and `NO_COLOR` turn them off). Files and pipes get plain ASCII |
